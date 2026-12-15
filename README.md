@@ -25,7 +25,7 @@ State persists in localStorage; **↺ Reset demo** (top right) restores the seed
 demo book — **4 agents, 15 tracked actions, 11 claims, RM 709,896 GWP at a 97%
 loss ratio** (data-ops 135%, comms 126%, refunds 61%, support 29%). Register your
 own agents to add to it; every incident, claim and guardrail verdict you create is
-live. State is versioned (`mulligan-v4`), so an older saved book in a browser is
+live. State is versioned (`mulligan-v5`), so an older saved book in a browser is
 ignored. `buildEmptyState()` still exists for a clean start but is not the default.
 
 ## What's inside
@@ -72,7 +72,7 @@ ignored. `buildEmptyState()` still exists for a clean start but is not the defau
 - **Risk score:** points for transaction reach, volume, tools, autonomy, data
   sensitivity and agent type, minus verified-control credits; clamped 3–98.
 - **Premium:** expected loss (frequency × severity by agent type) + volatility
-  load, grossed up to a 62% target loss ratio, adjusted for limit/deductible,
+  load, grossed up to a 65% target loss ratio, adjusted for limit/deductible,
   + €450 policy fee, €1,800 minimum. (All of these are filing inputs — see
   Rates & guardrails; defaults shown.)
 - **Guardrails:** decline at score ≥ 90, refer ≥ 75; mandatory idempotency for

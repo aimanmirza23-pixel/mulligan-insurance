@@ -233,7 +233,7 @@ Defaults below ship with the app; bounds are enforced by `rates.ts`.
 
 | Rate | Default | Bounds | Effect |
 |---|---|---|---|
-| Target loss ratio | 62% | 30–85% | Gross-up divisor for expected loss → premium |
+| Target loss ratio | 65% | 30–85% | Gross-up divisor for expected loss → premium |
 | Volatility load / high-risk | 12% / 25% | 0–50% / 0–75% | Uncertainty load (high-risk at score ≥ 70) |
 | Policy fee / minimum premium | €450 / €1,800 | €0–5,000 / €500–10,000 | Fixed premium components |
 | Base rate per 1,000 actions | 0.004–0.02 by type | 0.0005–0.2 | Failure frequency |
@@ -286,7 +286,7 @@ scoped per tool, plus the system deny-by-default tool allowlist.
 ## Persistence & deployment
 
 State is a single serialisable `PortfolioState` in `localStorage` (key
-`mulligan-v4`), saved on every change. The app starts from the seeded demo book
+`mulligan-v5`), saved on every change. The app starts from the seeded demo book
 (`buildSeedState()`: 4 policies, 15 tracked actions, 11 claims) and **Reset demo**
 restores exactly that; `buildEmptyState()` remains available for a clean start but
 is not the default. The production build

@@ -1,0 +1,209 @@
+import { guardrailTotals, perType, totals, pct, lrClass } from '../lib/metrics';
+import { eur, type Claim, type PortfolioState, type Role } from '../domain/types';
+import { Kpi, PremiumVsClaims, StatusBadge, lrColor } from '../components/ui';
+
+interface Props {
+  state: PortfolioState;
+  role: Role;
+  onOpenClaim: (c: Claim) => void;
+  go: (view: 'register' | 'feed' | 'claims' | 'stress') => void;
+}
+
+export default function Dashboard({ state, role, onOpenClaim, go }: Props) {
+  const t = totals(state);
+  const gr = guardrailTotals(state);
+  const rows = perType(state);
+  const worst = rows[0];
+  const recent = [...state.claims].slice(-6).reverse();
+
+  return (
+    <div>
+      <div className="grid kpis" style={{ marginBottom: 14 }}>
+        <Kpi label="Gross written premium" value={eur(t.gwp)} note="Annual premium across active agent policies" />
+        <Kpi label="Earned premium · 90 days" value={eur(t.earned)} note="Premium earned in the current quarter" />
+        <Kpi label="Claims paid" value={eur(t.paid)} note={`${t.paidClaims} claims paid · ${t.deniedClaims} denied · ${t.openReferrals} awaiting a human`} />
+        <Kpi
+          label="Loss ratio (paid)"
+          value={pct(t.lossRatio)}
+          tone={lrClass(t.lossRatio)}
+          note={<>Target ≤ 65%. Underwriting result this quarter: <span className={t.underwritingResult >= 0 ? 'good' : 'bad'}>{eur(t.underwritingResult)}</span></>}
+        />
+      </div>
+
+      {worst && worst.lossRatio > 1 && (
+        <div className="notice coral" style={{ marginBottom: 14 }}>
+          <strong>Where the book is bleeding:</strong> {worst.label} is running at <strong>{pct(worst.lossRatio)}</strong> loss ratio
+          {' '}({eur(worst.paid)} paid against {eur(worst.earned)} earned). Mulligan's answer is not just to pay — renewal pricing raises that segment automatically (see recommendations below).
+        </div>
+      )}
+
+      {role !== 'manager' && (
+        <div className="card" style={{ marginBottom: 14 }}>
+          {role === 'claimant' ? (
+            <>
+              <h3>Your desk — policyholder view</h3>
+              <div className="sub">
+                {state.policies.filter((p) => p.status === 'pending').length} application(s) awaiting manager approval ·{' '}
+                {t.openReferrals} claim(s) referred — submit missing evidence from the claim drawer and the engine re-decides instantly ·{' '}
+                guardrails have prevented {eur(gr.prevented)} of losses on your agents so far.
+              </div>
+              <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
+                <button className="btn small" onClick={() => go('register')}>+ Register an agent</button>
+                <button className="btn small" onClick={() => go('feed')}>Report an incident</button>
+                <button className="btn small" onClick={() => go('claims')}>My claims &amp; evidence</button>
+              </div>
+            </>
+          ) : (
+            <>
+              <h3>Your desk — claim officer queue</h3>
+              <div className="sub">
+                {t.openReferrals} referred claim(s) awaiting your decision · {gr.escalatedPending} guardrail escalation(s) held in the feed ·{' '}
+                {gr.blocked} actions blocked before execution this quarter. Approvals and evidence resubmissions appear here the moment they happen.
+              </div>
+              <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
+                <button className="btn small primary" onClick={() => go('claims')}>Work referred claims</button>
+                <button className="btn small" onClick={() => go('feed')}>Review escalations</button>
+                <button className="btn small" onClick={() => go('stress')}>CSV test lab</button>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+      {role === 'manager' && (
+        <div className="notice blue" style={{ marginBottom: 14 }}>
+          <strong>Manager desk:</strong> {state.policies.filter((p) => p.status === 'pending').length} pending application(s) in Agents · filing FX €1 = RM{state.pricing.fxRateToMyr.toFixed(2)}, target LR {(state.pricing.targetLossRatio * 100).toFixed(0)}% · {t.openReferrals} referred claims · {gr.escalatedPending} held escalations. Switch roles (left rail) to see the claimant/officer experience on this same live data.
+        </div>
+      )}
+
+      <div className="grid" style={{ gridTemplateColumns: '1.55fr 1fr', alignItems: 'start' }}>
+        <div style={{ display: 'grid', gap: 14 }}>
+          <div className="card">
+            <h3>Loss ratio by agent type</h3>
+            <div className="sub" style={{ marginBottom: 14 }}>Paid claims ÷ earned premium (90-day). White tick = 65% target. Scale capped at 150%.</div>
+            {rows.map((r) => {
+              const w = Math.min(100, (r.lossRatio / 1.5) * 100);
+              const targetLeft = (0.65 / 1.5) * 100;
+              return (
+                <div key={r.type} style={{ display: 'grid', gridTemplateColumns: '170px 1fr 64px', gap: 12, alignItems: 'center', marginBottom: 11 }}>
+                  <div>
+                    <div style={{ fontSize: 13, fontWeight: 700 }}>{r.label}</div>
+                    <div style={{ fontSize: 11, color: 'var(--faint)' }}>{r.agents} agent{r.agents > 1 ? 's' : ''} · {r.claims} claims</div>
+                  </div>
+                  <div className="bar-track" style={{ height: 13 }}>
+                    <div className="bar-fill" style={{ width: `${w}%`, background: lrColor(r.lossRatio) }} />
+                    <div className="bar-target" style={{ left: `${targetLeft}%` }} />
+                  </div>
+                  <div className="mono" style={{ fontSize: 15, fontWeight: 800, textAlign: 'right', color: lrColor(r.lossRatio) }}>{pct(r.lossRatio)}</div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="card">
+            <h3>Earned premium vs claims paid</h3>
+            <div className="sub" style={{ marginBottom: 14 }}>Per agent type, 90-day quarter.</div>
+            <PremiumVsClaims rows={rows.map((r) => ({ label: r.label, earned: r.earned, paid: r.paid }))} />
+          </div>
+
+          <div className="card">
+            <h3>Renewal recommendations</h3>
+            <div className="sub" style={{ marginBottom: 10 }}>The quarter's losses feed straight back into next quarter's price.</div>
+            <table className="tbl">
+              <thead><tr><th>Agent type</th><th className="num">Loss ratio</th><th>Recommendation</th></tr></thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr key={r.type}>
+                    <td style={{ fontWeight: 650 }}>{r.label}</td>
+                    <td className="num" style={{ color: lrColor(r.lossRatio), fontWeight: 700 }}>{pct(r.lossRatio)}</td>
+                    <td>
+                      <span className={`badge ${r.recTone === 'up' ? 'referred' : r.recTone === 'down' ? 'paid' : ''}`}>{r.recommendation}</span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div style={{ display: 'grid', gap: 14 }}>
+          <div className="card">
+            <h3>Incident → Claim → Decision</h3>
+            <div className="sub" style={{ marginBottom: 12 }}>Every failure opens a claim; every claim gets a recorded reason.</div>
+            <div className="funnel">
+              <div className="funnel-box">
+                <div className="mono" style={{ fontSize: 24, fontWeight: 800 }}>{t.incidents}</div>
+                <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>actions tracked</div>
+              </div>
+              <div className="funnel-arrow">→</div>
+              <div className="funnel-box">
+                <div className="mono" style={{ fontSize: 24, fontWeight: 800, color: 'var(--coral)' }}>{t.failures}</div>
+                <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>failures</div>
+              </div>
+              <div className="funnel-arrow">→</div>
+              <div className="funnel-box">
+                <div className="mono" style={{ fontSize: 24, fontWeight: 800 }}>{t.claimsCount}</div>
+                <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>claims opened</div>
+              </div>
+            </div>
+            <div style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
+              <span className="badge paid">{t.paidClaims} paid</span>
+              <span className="badge denied">{t.deniedClaims} denied</span>
+              <span className="badge referred">{t.openReferrals} referred to a human</span>
+            </div>
+            <div style={{ display: 'flex', gap: 8, marginTop: 14, flexWrap: 'wrap' }}>
+              <button className="btn small primary" onClick={() => go('feed')}>▶ Play the incident feed</button>
+              <button className="btn small" onClick={() => go('register')}>+ Register an agent</button>
+              <button className="btn small" onClick={() => go('stress')}>Stress test</button>
+            </div>
+          </div>
+
+          <div className="card">
+            <h3>Capital &amp; reserves</h3>
+            <div style={{ display: 'grid', gap: 10, marginTop: 10, fontSize: 13 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: 'var(--muted)' }}>Free capital buffer</span><span className="mono" style={{ fontWeight: 700 }}>{eur(state.capitalBuffer)}</span></div>
+              <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: 'var(--muted)' }}>Claims paid (quarter)</span><span className="mono" style={{ fontWeight: 700 }}>{eur(t.paid)}</span></div>
+              <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: 'var(--muted)' }}>Buffer coverage</span><span className="mono" style={{ fontWeight: 700, color: 'var(--lime)' }}>{t.paid ? `${(state.capitalBuffer / t.paid).toFixed(1)}× paid claims` : '—'}</span></div>
+              <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: 'var(--muted)' }}>Largest single payout risk</span><span className="mono" style={{ fontWeight: 700 }}>{eur(18400)} fast-track</span></div>
+            </div>
+            <div className="sub" style={{ marginTop: 12 }}>Run the stress test to see whether the buffer survives a bad month.</div>
+          </div>
+
+          <div className="card">
+            <h3>🛡 Guardrails in action</h3>
+            <div className="sub" style={{ marginBottom: 10 }}>Runtime prevention before execution — insurance covers what gets through.</div>
+            <div style={{ display: 'grid', gap: 9, fontSize: 13 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: 'var(--muted)' }}>Losses prevented (blocked)</span><span className="mono good" style={{ fontWeight: 800 }}>{eur(gr.prevented)} · {gr.blocked} actions</span></div>
+              <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: 'var(--muted)' }}>Held for human decision</span><span className={`mono ${gr.escalatedPending ? 'warn' : ''}`} style={{ fontWeight: 700 }}>{gr.escalatedPending} pending</span></div>
+              <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: 'var(--muted)' }}>Bypassed the engine</span><span className="mono" style={{ fontWeight: 700, color: gr.bypassed ? 'var(--coral)' : 'var(--muted)' }}>{gr.bypassed} → claims</span></div>
+            </div>
+            <div className="sub" style={{ marginTop: 10 }}>Authors edit per-agent rules in <strong>Safety Studio</strong>; imported CSVs are tested in the <strong>Stress test</strong> lab. Guardrails stop the routine mistakes — Mulligan still pays for the bypasses.</div>
+            <div style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
+              <button className="btn small" onClick={() => go('feed' as never)}>Review escalations in feed</button>
+            </div>
+          </div>
+
+          <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
+            <div style={{ padding: '14px 18px 8px' }}>
+              <h3>Recent claims</h3>
+              <div className="sub">Click any claim to see the full decision trace.</div>
+            </div>
+            <table className="tbl">
+              <tbody>
+                {recent.map((c) => (
+                  <tr key={c.id} className="clickable-row" onClick={() => onOpenClaim(c)}>
+                    <td>
+                      <div className="mono" style={{ fontSize: 12, fontWeight: 700 }}>{c.reference}</div>
+                      <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>{c.agentName}</div>
+                    </td>
+                    <td className="num" style={{ fontWeight: 700, color: c.payout ? 'var(--lime)' : 'var(--muted)' }}>{eur(c.payout)}</td>
+                    <td style={{ textAlign: 'right' }}><StatusBadge status={c.status} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

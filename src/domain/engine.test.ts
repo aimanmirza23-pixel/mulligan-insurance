@@ -142,6 +142,7 @@ describe('rates & guardrails', () => {
   it('seed state carries the default filing and guardrails', () => {
     const s = buildSeedState();
     expect(s.pricing.targetLossRatio).toBe(DEFAULT_PRICING.targetLossRatio);
+    expect(s.pricing.targetLossRatio).toBe(0.65);
     expect(s.guardrails.fastTrackThreshold).toBe(10000);
   });
 });

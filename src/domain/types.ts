@@ -193,7 +193,7 @@ export const ROLE_LABELS: Record<Role, string> = {
 export interface PricingConfig {
   /** MYR per 1 EUR base unit — all displayed money converts at this filing rate. */
   fxRateToMyr: number;
-  /** Priced-to loss ratio used to gross up expected loss (0.62 = 62%). */
+  /** Priced-to loss ratio used to gross up expected loss (0.65 = 65%). */
   targetLossRatio: number;
   volatilityLoad: number;
   volatilityLoadHighRisk: number;

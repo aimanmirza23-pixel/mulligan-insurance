@@ -39,7 +39,7 @@ function NumField(props: {
   );
 }
 
-const pctField = (v: number) => Math.round(v * 1000) / 10; // 0.62 -> 62
+const pctField = (v: number) => Math.round(v * 1000) / 10; // 0.65 -> 65
 
 export default function Rates({ state, onApply }: Props) {
   const [draftP, setDraftP] = useState<PricingConfig>(() => JSON.parse(JSON.stringify(state.pricing)));

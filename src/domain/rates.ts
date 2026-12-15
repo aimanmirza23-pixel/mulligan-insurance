@@ -19,7 +19,7 @@ import { effectiveControls, validateRuleSet } from './guardrails';
 
 export const DEFAULT_PRICING: PricingConfig = {
   fxRateToMyr: 5.62,
-  targetLossRatio: 0.62,
+  targetLossRatio: 0.65,
   volatilityLoad: 0.12,
   volatilityLoadHighRisk: 0.25,
   highRiskScoreThreshold: 70,

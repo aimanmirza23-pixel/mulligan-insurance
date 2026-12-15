@@ -38,6 +38,7 @@ and **Manager**. All money is displayed in **MYR** at a manager-editable filing 
 | 8 | Build it. | Execute the re-skin. | New design tokens, Source Serif 4 headings, hand-rolled SVG icon set, reworked rail and topbar role switcher; all logic untouched. 26/26 tests, browser-QA'd, committed and published. |
 | 9 | For the demo, simplify to key functions, especially the database. Provide AI Journal.md of the prompts and process. Update other files if needed and the evidence. Don't push yet. | Shrink the seeded book to a legible demo; document the prompt/process trail; assemble evidence; keep it local. | Seed reduced to 4 agents / 15 tracked actions / 11 claims preserving every decision path and loss-ratio story; storage key bumped to `mulligan-v2`; this journal; `docs/evidence/`; docs refreshed; local commit only. |
 | 10 | Remove demo version and implement real live version where I can begin testing in real time. In claimant view remove the KPI cards (the four cards in the screenshot) for claimant and claim officer. Then push to GitHub for the previous prompt and current. | Replace the pre-loaded demo book with a genuine empty start; gate the KPI strip to the manager role; publish everything. | `buildEmptyState()` becomes the app's initial/reset state (seed kept only as a test fixture), storage key `mulligan-v3`, "Reset book" with confirmation, empty-state onboarding, claimant/officer dashboards without the KPI strip, 27/27 tests, evidence recaptured, pushed. |
+| 11 | I want the demo back | Put the seeded demo book back as the starting state and the reset target; keep the manager-only KPI strip from prompt 10. | Initial state = `buildSeedState()` (4 agents, 15 actions, 11 claims, RM 709,896 GWP / 97% LR), "Reset demo" restores it, storage key `mulligan-v4`, 28/28 tests, evidence re-captured, pushed and redeployed. |
 
 ---
 
@@ -78,15 +79,10 @@ and **Manager**. All money is displayed in **MYR** at a manager-editable filing 
 
 ---
 
-## 5. Demo simplification (superseded by §8)
+## 5. The demo book (current starting state)
 
-> Kept for the record. The 4-agent demo book described here existed between prompts 9 and 10; prompt 10
-> removed it from the running app, which now starts empty.
-
-## 5a. Demo simplification detail
-
-The seeded "database" was reduced from 6 agents / 27 tracked actions to **4 agents / 15 tracked
-actions / 11 claims**, keeping every path the demo needs:
+The seeded "database" is deliberately small — **4 agents / 15 tracked actions / 11 claims** — one
+agent per story, so every decision path is visible without scrolling:
 
 | Agent | Type | Story it carries |
 |---|---|---|
@@ -95,9 +91,10 @@ actions / 11 claims**, keeping every path the demo needs:
 | DataOps ETL Agent | Data operations | Accidental deletion + an **undeclared script** (denied) + a **referred** claim; 135% loss ratio (the "bleeding" segment). |
 | CampaignComms Agent | Comms & marketing | Wrong-list sends; **referred** claim; 126% loss ratio; guardrail escalation demo. |
 
-Also changed:
-- Storage key `mulligan-v1` → `mulligan-v2`, so an old browser save cannot override the simplified demo book.
-- Test expectation updated to assert the 4-agent demo book.
+Also changed in that pass:
+- Storage key is now `mulligan-v4` (v2 for the first simplified book, v3 for the empty-start
+  experiment, v4 for the restored demo), so an old browser save cannot override the demo book.
+- Tests assert the 4-agent demo book and that `buildEmptyState()` still works.
 - Guardrail seed events trimmed to three (block, block, escalate→released).
 
 Loss-ratio story is preserved because each agent's paid-claim shares still sum to 1.0 of its target
@@ -107,42 +104,56 @@ paid-claims budget: 29% support, 61% refunds, 135% data-ops, 126% comms.
 
 ## 6. Verification & evidence
 
-- **Unit tests:** `npm test` → **26/26 passing** (underwriting monotonicity, claim rules, fast-track,
-  evidence referral, denials, limit cap, rate clamping, guardrail verdicts, CSV reduction, FX, pending
-  policies, injection quarantine).
+- **Unit tests:** `npm test` → **28/28 passing** (demo-book start, empty book, underwriting
+  monotonicity, claim rules, fast-track, evidence referral, denials, limit cap, rate clamping,
+  guardrail verdicts, CSV reduction, FX, pending policies, injection quarantine).
 - **Build:** `npm run build` → clean `tsc -b` + Vite build, no TypeScript errors.
-- **Browser QA:** all role × view combinations captured at 1440px and 980px with **zero console errors
-  and zero failed requests**.
-- **Live:** GitHub Pages status `built`; page renders the new brand, MYR figures and three role buttons.
+- **Browser QA:** 10 captures across all three roles at 1440px plus the 980px breakpoint, with
+  **zero console errors and zero failed requests**; KPI-strip counts measured per role.
+- **Live:** GitHub Pages status `built`; page opens on the demo book (`GWP RM 709,896 · LR 97%`).
 
 Evidence images are in [`docs/evidence/`](docs/evidence/) with an index in
 [`docs/evidence/README.md`](docs/evidence/README.md).
 
 ---
 
-## 8. Live version (current)
+## 8. Live-version detour (superseded by §9)
 
-The app no longer ships with demo data. On first load — and after **Reset book** — it starts from
-`buildEmptyState()`: zero policies, zero claims, zero incidents, zero guardrail events, default filing
-and guardrails. `buildSeedState()` remains only as a unit-test fixture and is never called by the app.
+> Kept for the record. Between prompts 10 and 11 the app started from an empty book. Prompt 11
+> restored the demo book; the KPI-strip gating introduced here is still in place.
 
-Changes in this pass:
-- **Empty start + persistence:** `buildEmptyState()` is the initial state; storage key is `mulligan-v3`
-  so old demo saves in any browser are ignored. "Reset book" now clears the book (with a confirm) rather
-  than restoring demo data.
-- **Onboarding:** an empty dashboard explains the three steps (register → report → work the claim) with
-  role-appropriate buttons, instead of showing empty charts.
+The app briefly shipped without demo data: first load and **Reset book** started from
+`buildEmptyState()` — zero policies, claims, incidents and guardrail events. Changes from that pass
+that survive:
+
+- **Onboarding:** an empty book shows a three-step card (register → report → work the claim) with
+  role-appropriate buttons, instead of empty charts.
 - **KPI strip is manager-only:** the four cards (Gross written premium, Earned premium, Claims paid,
   Loss ratio) render only for `role === 'manager'` on a non-empty book. Claimant and Claim Officer
   dashboards show their desk view without it.
-- **Real-data details:** "Largest single payout risk" is now computed from the book's declared maximum
-  transaction instead of a hard-coded demo figure; claimant incident reporting tells you to register an
-  agent first when the book is empty.
-- **Verified in-browser:** empty manager/claimant/officer have 0 KPI strips; after binding one agent the
-  manager has 1; claimant and officer stay at 0; a RM 25,000 claimant report produced **CLM-0001 paid
-  RM 19,378** (`STANDARD_AUTO_PAY`) visible to all roles. 27/27 tests, clean build, 0 console errors.
+- **Real-data details:** "Largest single transaction" is computed from the book's declared maximum
+  transaction instead of a hard-coded figure; claimant incident reporting tells you to register an
+  agent first when there is no active policy.
 
-## 9. Known limits
+## 9. Demo restored (current)
+
+Prompt 11 asked for the demo back. The app starts from the seeded 4-agent book again and **Reset
+demo** restores it; the manager-only KPI strip stays.
+
+- **Initial state:** `buildSeedState()` — 4 policies, 15 tracked actions, 11 claims, RM 709,896 GWP at
+  a 97% loss ratio (data-ops 135%, comms 126%, refunds 61%, support 29%).
+- **Reset demo:** the top-right button restores the seeded book instantly (no confirm, no data loss
+  risk since it is a demo rebuild). `buildEmptyState()` remains exported for a clean start but is no
+  longer the default.
+- **Storage key `mulligan-v4`:** bumped so a browser still holding the empty v3 book (or an older
+  demo) loads the restored demo book instead of stale state.
+- **Tests:** new `demo book` describe block asserts 4 policies with claims/incidents and that
+  `buildEmptyState()` still produces a clean book. **28/28 passing.**
+- **Verified in-browser:** headline pill `GWP RM 709,896 · LR 97% · €1 = RM5.62`; KPI strips
+  measured manager **1**, claimant **0**, officer **0**; claim drawer, rates, Safety Studio and
+  980px breakpoint re-captured. 0 console errors, 0 failed requests.
+
+## 10. Known limits
 
 - Data is synthetic and the "insurer" has no backend: state lives in `localStorage`.
 - The LLM extractor adapter is optional and off by default; the deterministic extractor is the demo path.

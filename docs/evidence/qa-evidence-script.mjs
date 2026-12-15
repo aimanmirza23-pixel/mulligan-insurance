@@ -12,78 +12,66 @@ export default async function run(page) {
     const n = await buttons.count();
     for (let i = 0; i < n; i++) {
       const txt = await buttons.nth(i).innerText();
-      if (txt.includes(label)) { await buttons.nth(i).click(); return true; }
+      if (txt.includes(label)) { await buttons.nth(i).click({ force: true }); return true; }
     }
-    return false;
+    throw new Error(`nav ${label}`);
   };
   const role = (label) => page.locator('.role-btn').filter({ hasText: label });
+  const kpiCount = () => page.locator('.kpis').count();
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.evaluate(() => localStorage.clear());
-  await page.waitForTimeout(400);
-  // Empty book: no KPI strip for anyone yet
-  out.emptyKpisManager = await page.locator('.kpis').count();
-  await snap('01-live-empty-manager');
+  await page.reload();
+  await page.waitForTimeout(900);
+
+  out.pill = (await page.locator('.live-pill').innerText()).replace(/\s+/g, ' ');
+  out.kpiManagerDemo = await kpiCount();
+  await snap('01-demo-dashboard-manager');
 
   await role('Claimant / Policyholder').click({ force: true });
-  await page.waitForTimeout(350);
-  out.emptyClaimantHasKpis = await page.locator('.kpis').count();
-  await snap('02-live-empty-claimant');
+  await page.waitForTimeout(400);
+  out.kpiClaimant = await kpiCount();
+  await snap('02-demo-dashboard-claimant');
 
-  // Register a real agent as manager (binds directly)
+  await role('Claim Officer').click({ force: true });
+  await page.waitForTimeout(400);
+  out.kpiOfficer = await kpiCount();
+  await snap('03-demo-dashboard-officer');
+
+  await railClick('Claims & decisions');
+  await page.waitForTimeout(500);
+  await snap('04-demo-claims-officer');
+  const row = page.locator('tr.clickable-row').first();
+  if ((await row.count()) > 0) {
+    await row.click({ force: true });
+    await page.waitForTimeout(700);
+    await snap('05-demo-claim-drawer');
+    await page.locator('.drawer-scrim').click({ force: true }).catch(() => {});
+  }
+
   await role('Manager').click({ force: true });
   await page.waitForTimeout(300);
-  await railClick('Register & price');
+  await railClick('Agent portfolio');
   await page.waitForTimeout(500);
-  const nameInput = page.locator('input').first();
-  await nameInput.fill('Acme Support Agent');
-  await page.locator('input').nth(1).fill('Acme Sdn Bhd');
-  await snap('03-live-register');
-  const bind = page.getByRole('button', { name: /Bind policy|Submit for manager approval|Bind with senior approval/i }).first();
-  await bind.click({ force: true });
-  await page.waitForTimeout(900);
-  out.bound = true;
+  await snap('06-demo-agents-manager');
 
-  // Manager dashboard now shows KPIs; claimant does not
-  await railClick('Underwriting dashboard');
+  await railClick('Rates & guardrails');
   await page.waitForTimeout(500);
-  out.kpisManager = await page.locator('.kpis').count();
-  await snap('04-live-manager-kpis');
+  await snap('07-demo-rates-manager');
 
   await role('Claimant / Policyholder').click({ force: true });
-  await page.waitForTimeout(400);
-  out.kpisClaimant = await page.locator('.kpis').count();
-  await snap('05-live-claimant-no-kpis');
-
-  // Claimant reports a real incident in RM
-  await railClick('Incident feed');
+  await page.waitForTimeout(300);
+  await railClick('Safety Studio');
   await page.waitForTimeout(500);
-  // Choose a covered peril for this agent's declared tools, then a clean auto-pay loss
-  await page.locator('select').nth(1).selectOption({ label: 'Incorrect customer commitment' });
-  await page.locator('input[type=number]').first().fill('25000');
-  await page.getByText('Submit incident').click({ force: true });
-  await page.waitForTimeout(1000);
-  const feedText = await page.locator('body').innerText();
-  out.claimOpened = /CLM-\d+/.test(feedText);
-  out.reason = (feedText.match(/AUTO_PAY|FAST_TRACK_LARGE_LOSS|EVIDENCE_INCOMPLETE|UNDECLARED_TOOL|NO_POLICY|HELD|BLOCKED/) ?? ['none'])[0];
-  await snap('06-live-incident-reported');
+  await snap('08-demo-safety-studio');
 
-  // Manager sees the new claim and the KPI strip
-  await role('Manager').click({ force: true });
-  await page.waitForTimeout(350);
-  await railClick('Underwriting dashboard');
+  await railClick('Register & price');
   await page.waitForTimeout(500);
-  await snap('07-live-manager-after-claim');
+  await snap('09-demo-register');
 
-  // Officer sees the claim and the KPI strip stays hidden there too (check dashboard)
-  await role('Claim Officer').click({ force: true });
-  await page.waitForTimeout(350);
-  await railClick('Underwriting dashboard');
-  await page.waitForTimeout(400);
-  out.kpisOfficer = await page.locator('.kpis').count();
-  await railClick('Claims');
+  await page.setViewportSize({ width: 980, height: 900 });
   await page.waitForTimeout(500);
-  await snap('08-live-claims-officer');
+  await snap('10-demo-mobile-980');
 
   return out;
 }

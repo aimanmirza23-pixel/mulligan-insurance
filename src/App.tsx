@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { buildEmptyState } from './domain/seed';
+import { buildSeedState } from './domain/seed';
 import { decideClaim, humanDecide } from './domain/claims';
 import { quote } from './domain/underwriting';
 import { eur, setFxRate, ROLE_LABELS, type AgentApplication, type Claim, type GuardrailsConfig, type Incident, type Policy, type PortfolioState, type PricingConfig, type Role } from './domain/types';
@@ -41,7 +41,7 @@ const ROLE_ICONS: Record<Role, React.ComponentType> = {
 
 type View = 'dashboard' | 'register' | 'feed' | 'claims' | 'agents' | 'stress' | 'rates' | 'safety';
 
-const STORAGE_KEY = 'mulligan-v3';
+const STORAGE_KEY = 'mulligan-v4';
 
 const VIEW_META: Record<View, { title: string; blurb: string }> = {
   dashboard: { title: 'Underwriting Dashboard', blurb: 'Premiums, claims paid and loss ratio per agent type — the quarter at a glance.' },
@@ -74,8 +74,8 @@ function loadInitial(): PortfolioState {
         return parsed;
       }
     }
-  } catch { /* fall through to a fresh book */ }
-  return buildEmptyState();
+  } catch { /* fall through to the demo book */ }
+  return buildSeedState();
 }
 
 const ROLE_VIEWS: Record<Role, View[]> = {
@@ -283,9 +283,8 @@ export default function App() {
     setState((s) => ({ ...s, pricing, guardrails }));
   };
 
-  const resetBook = () => {
-    if (!window.confirm('Clear the entire book? Policies, claims, incidents and guardrail history will be removed.')) return;
-    setState(buildEmptyState());
+  const resetDemo = () => {
+    setState(buildSeedState());
     setSelectedClaimId(null);
     setView('dashboard');
   };

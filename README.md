@@ -21,12 +21,12 @@ npm test           # domain engine unit tests (Vitest)
 npm run build      # production build → dist/ (relative paths, works on GitHub Pages)
 ```
 
-State persists in localStorage; **↺ Reset demo** (top right) restores the
-book to an empty state — **no demo data**. Register your first agent to get a
-real risk score and premium; every incident, claim and guardrail verdict from
-then on is live. State is versioned (`mulligan-v3`), so an older saved demo
-book in a browser is ignored. `buildSeedState()` exists only as a unit-test
-fixture and is never used by the app.
+State persists in localStorage; **↺ Reset demo** (top right) restores the seeded
+demo book — **4 agents, 15 tracked actions, 11 claims, RM 709,896 GWP at a 97%
+loss ratio** (data-ops 135%, comms 126%, refunds 61%, support 29%). Register your
+own agents to add to it; every incident, claim and guardrail verdict you create is
+live. State is versioned (`mulligan-v4`), so an older saved book in a browser is
+ignored. `buildEmptyState()` still exists for a clean start but is not the default.
 
 ## What's inside
 

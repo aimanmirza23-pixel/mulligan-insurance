@@ -15,6 +15,8 @@ import Agents from './views/Agents';
 import Stress from './views/Stress';
 import Rates from './views/Rates';
 import SafetyStudio from './views/SafetyStudio';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import {
   IconDashboard, IconPolicy, IconFeed, IconClaims, IconAgent, IconRates, IconShield,
   IconStress, IconUser, IconOfficer, IconManager, IconReset,
@@ -42,13 +44,13 @@ type View = 'dashboard' | 'register' | 'feed' | 'claims' | 'agents' | 'stress' |
 const STORAGE_KEY = 'mulligan-v3';
 
 const VIEW_META: Record<View, { title: string; blurb: string }> = {
-  dashboard: { title: 'Underwriting dashboard', blurb: 'Premiums, claims paid and loss ratio per agent type — the quarter at a glance.' },
-  register: { title: 'Register & price an agent', blurb: 'Declare what the agent does, what it can touch, and its safety controls. Get a risk score and an explainable premium.' },
-  feed: { title: 'Incident feed', blurb: 'Simulated telemetry from insured agents. Failures auto-open claims; the engine decides in seconds.' },
-  claims: { title: 'Claims & decisions', blurb: 'Every claim with its ordered-rule trace, payout maths and evidence checklist.' },
-  agents: { title: 'Agent portfolio', blurb: 'Live policies: declared tools, controls, premium and loss ratio per agent.' },
-  stress: { title: 'Stress test', blurb: 'One bad month, then 2,000 simulated months. Does the insurer survive?' },
-  rates: { title: 'Rates & guardrails', blurb: 'Edit the pricing filing (bounded, clamped, reported) and the Bind / Refer / Decline guardrails. Changes price new business only.' },
+  dashboard: { title: 'Underwriting Dashboard', blurb: 'Premiums, claims paid and loss ratio per agent type — the quarter at a glance.' },
+  register: { title: 'Register & Price an Agent', blurb: 'Declare what the agent does, what it can touch, and its safety controls. Get a risk score and an explainable premium.' },
+  feed: { title: 'Incident Feed', blurb: 'Simulated telemetry from insured agents. Failures auto-open claims; the engine decides in seconds.' },
+  claims: { title: 'Claims & Decisions', blurb: 'Every claim with its ordered-rule trace, payout maths and evidence checklist.' },
+  agents: { title: 'Agent Portfolio', blurb: 'Live policies: declared tools, controls, premium and loss ratio per agent.' },
+  stress: { title: 'Stress Test', blurb: 'One bad month, then 2,000 simulated months. Does the insurer survive?' },
+  rates: { title: 'Rates & Guardrails', blurb: 'Edit the pricing filing (bounded, clamped, reported) and the Bind / Refer / Decline guardrails. Changes price new business only.' },
   safety: { title: 'Safety Studio', blurb: 'Customer-authored runtime guardrails per agent: author enforceable rules, validate them, test actions against them — before execution, not after loss.' },
 };
 
@@ -85,22 +87,21 @@ const ROLE_KEY = 'mulligan-role';
 
 export default function App() {
   const [state, setState] = useState<PortfolioState>(loadInitial);
-  const [view, setView] = useState<View>('dashboard');
+  const [requestedView, setView] = useState<View>('dashboard');
   const [selectedClaimId, setSelectedClaimId] = useState<string | null>(null);
   const [role, setRole] = useState<Role>(() => {
     const r = localStorage.getItem(ROLE_KEY);
     return r === 'officer' || r === 'manager' || r === 'claimant' ? r : 'manager';
   });
-  const [updatedAt, setUpdatedAt] = useState('');
+  // Derived, not synced in an effect: a role without access to the requested view lands on the dashboard.
+  const view: View = ROLE_VIEWS[role].includes(requestedView) ? requestedView : 'dashboard';
+  // eslint-disable-next-line react/purity, react-hooks/exhaustive-deps -- the timestamp is meant to change once per state change; memo keys it to state
+  const updatedAt = useMemo(() => new Date().toLocaleTimeString('en-GB'), [state]);
 
   useEffect(() => { localStorage.setItem(ROLE_KEY, role); }, [role]);
-  useEffect(() => {
-    if (!ROLE_VIEWS[role].includes(view)) setView('dashboard');
-  }, [role, view]);
 
   useEffect(() => {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch { /* storage full/blocked — demo still runs in-memory */ }
-    setUpdatedAt(new Date().toLocaleTimeString('en-GB'));
   }, [state]);
 
   // Live cross-tab sync: another tab/role window writing state updates this one instantly.
@@ -317,7 +318,7 @@ export default function App() {
             return (
               <button key={n} className={`nav-btn ${view === n ? 'active' : ''}`} onClick={() => setView(n as View)} title={meta.blurb}>
                 <Comp /> {meta.title}
-                {!!(n === 'claims') && t.openReferrals > 0 && <span className="nav-count mono">{t.openReferrals} to adjust</span>}
+                {!!(n === 'claims') && t.openReferrals > 0 && <span className="nav-count mono" title={`${t.openReferrals} to adjust`} aria-label={`${t.openReferrals} to adjust`}>{t.openReferrals}</span>}
               </button>
             );
           })}
@@ -360,11 +361,12 @@ export default function App() {
               })}
             </div>
             <span className="live-pill"><span className="pulse" /> GWP {eur(t.gwp)} · LR {(t.lossRatio * 100).toFixed(0)}% · €1 = RM{state.pricing.fxRateToMyr.toFixed(2)}</span>
-            <span className="badge mono" title="Last state update (all roles share this live state)">{ROLE_LABELS[role]}{updatedAt ? ` · updated ${updatedAt}` : ''}</span>
-            <button className="btn small" onClick={resetBook} title="Clear all policies, claims and incidents to start a fresh book"><IconReset /> Reset book</button>
+            <Badge variant="outline" className="mono" title="Last state update (all roles share this live state)">{ROLE_LABELS[role]}{updatedAt ? ` · updated ${updatedAt}` : ''}</Badge>
+            <Button  variant="outline" size="sm" onClick={resetBook} title="Clear all policies, claims and incidents to start a fresh book"><IconReset /> Reset book</Button>
           </div>
         </div>
 
+        <div key={view} className="page-enter">
         {view === 'dashboard' && <Dashboard state={state} role={role} onOpenClaim={openClaim} go={(v) => setView(v)} />}
         {view === 'register' && <Register onBind={addPolicy} pricing={state.pricing} guardrails={state.guardrails} role={role} />}
         {view === 'feed' && <Feed state={state} role={role} onIncidents={addIncidents} onOpenClaim={openClaim} onResolveEscalation={resolveEscalation} />}
@@ -382,6 +384,7 @@ export default function App() {
         {view === 'stress' && <Stress state={state} />}
         {view === 'rates' && <Rates state={state} onApply={applyFiling} />}
         {view === 'safety' && <SafetyStudio state={state} role={role} onSave={updatePolicyGuardrails} />}
+        </div>
 
         <div className="sub" style={{ marginTop: 26, fontSize: 11.5, color: 'var(--faint)', lineHeight: 1.6 }}>
           Mulligan is a hackathon prototype with fully synthetic data. Cover = first-party Agent Errors &amp; Omissions with a parametric trigger (a verified failure event, not a negligence finding).

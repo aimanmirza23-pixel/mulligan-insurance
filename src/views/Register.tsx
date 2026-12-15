@@ -7,6 +7,9 @@ import {
 } from '../domain/types';
 import { RiskMeter } from '../components/ui';
 import { effectiveControls, recommendedRules } from '../domain/guardrails';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
 
 interface Props {
   onBind: (app: AgentApplication) => void;
@@ -68,8 +71,8 @@ export default function Register({ onBind, pricing, guardrails, role }: Props) {
 
   return (
     <div style={{ display: 'grid', gridTemplateColumns: '1.6fr 1fr', gap: 16, alignItems: 'start' }}>
-      <div className="card">
-        <h3>1 · What does the agent do?</h3>
+      <Card>
+        <h3>1 · What Does the Agent Do?</h3>
         <div className="sub">Structured answers only — prose below is analysed for risk clues but can never set the price.</div>
 
         <label className="flabel">Agent name</label>
@@ -92,8 +95,8 @@ export default function Register({ onBind, pricing, guardrails, role }: Props) {
           onChange={(e) => { set('description', e.target.value); setExtraction(null); }}
         />
         <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
-          <button className="btn small" onClick={runExtraction} disabled={!app.description.trim()}>Analyse description</button>
-          <button className="btn small" onClick={() => { set('description', INJECTION_TEXT); setExtraction(null); }}>Try an injection attack</button>
+          <Button  variant="outline" size="sm" onClick={runExtraction} disabled={!app.description.trim()}>Analyse description</Button>
+          <Button  variant="outline" size="sm" onClick={() => { set('description', INJECTION_TEXT); setExtraction(null); }}>Try an injection attack</Button>
         </div>
 
         {extraction && (
@@ -123,7 +126,7 @@ export default function Register({ onBind, pricing, guardrails, role }: Props) {
               </div>
             )}
             {Object.keys(extraction.detectedTools).length > 0 && (
-              <button className="btn small" onClick={applySuggestions}>Apply detected tools to the verified form ↓</button>
+              <Button  variant="outline" size="sm" onClick={applySuggestions}>Apply detected tools</Button>
             )}
           </div>
         )}
@@ -200,11 +203,11 @@ export default function Register({ onBind, pricing, guardrails, role }: Props) {
 
         <label className="flabel">Safety rules (declared, plain English)</label>
         <textarea rows={2} placeholder="e.g. Never refund to an account that did not pay. One refund per order. Escalate anything large." value={app.safetyRules} onChange={(e) => set('safetyRules', e.target.value)} />
-      </div>
+      </Card>
 
       <div style={{ display: 'grid', gap: 14, position: 'sticky', top: 18 }}>
-        <div className="card">
-          <h3>Risk coach — lower score, lower premium</h3>
+        <Card>
+          <h3>Risk Coach — Lower Score, Lower Premium</h3>
           <div className="sub" style={{ marginBottom: 12 }}>Toggle a verified control and watch the price move. Only controls actually in place count.</div>
           <div style={{ display: 'grid', gap: 8 }}>
             {(Object.keys(CONTROL_LABELS) as ControlKey[]).map((k) => {
@@ -230,9 +233,9 @@ export default function Register({ onBind, pricing, guardrails, role }: Props) {
               <div className="hint">Enforceable runtime rules generated for this agent's tools. They satisfy mandatory controls where applicable (idempotency, dual approval, caps, allowlists) and are editable per-agent in Safety Studio after binding. Untick to price declarations only.</div>
             </span>
           </label>
-        </div>
+        </Card>
 
-        <div className="card">
+        <Card>
           <div style={{ display: 'flex', gap: 14, alignItems: 'center' }}>
             <div className={`grade-badge grade-${q.grade}`}>{q.grade}</div>
             <div>
@@ -242,7 +245,7 @@ export default function Register({ onBind, pricing, guardrails, role }: Props) {
             <div style={{ marginLeft: 'auto', textAlign: 'right' }}>
               <div className="kpi-label">Premium</div>
               <div className="mono" style={{ fontSize: 22, fontWeight: 800, color: 'var(--lime)' }}>{eur(q.premiumAnnual)}<span style={{ fontSize: 12, color: 'var(--faint)' }}>/yr</span></div>
-              <div className="mono" style={{ fontSize: 12, color: 'var(--muted)' }}>{eur(q.premiumMonthly)}/month</div>
+              <div className="mono" style={{ fontSize: 12, color: 'var(--text-muted)' }}>{eur(q.premiumMonthly)}/month</div>
             </div>
           </div>
           <div style={{ marginTop: 14 }}><RiskMeter score={q.riskScore} /></div>
@@ -261,7 +264,7 @@ export default function Register({ onBind, pricing, guardrails, role }: Props) {
             <div style={{ display: 'flex', justifyContent: 'space-between', paddingTop: 9, fontWeight: 800 }}>
               <span>Annual premium</span><span className="mono" style={{ color: 'var(--lime)' }}>{eur(q.premiumAnnual)}</span>
             </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--muted)', fontSize: 12, marginTop: 4 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-muted)', fontSize: 12, marginTop: 4 }}>
               <span>Expected claims {q.expectedClaimsPerYear}/yr · avg severity {eur(q.avgSeverity)}</span>
               <span className="mono">exp. loss {eur(q.expectedLossAnnual)}</span>
             </div>
@@ -271,9 +274,9 @@ export default function Register({ onBind, pricing, guardrails, role }: Props) {
             <div className="kpi-label" style={{ marginBottom: 8 }}>Risk factors</div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
               {q.factors.map((f, i) => (
-                <span key={i} className={`badge ${f.points < 0 ? 'paid' : f.points >= 14 ? 'denied' : f.points >= 7 ? 'referred' : ''}`}>
+                <Badge key={i}  variant="outline" className={`${f.points < 0 ? 'paid' : f.points >= 14 ? 'denied' : f.points >= 7 ? 'referred' : ''}`}>
                   {f.label} {f.points > 0 ? `+${f.points}` : f.points}
-                </span>
+                </Badge>
               ))}
             </div>
           </div>
@@ -281,9 +284,9 @@ export default function Register({ onBind, pricing, guardrails, role }: Props) {
           <div style={{ marginTop: 16, fontSize: 12.5 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
               <span className="kpi-label">Guardrails</span>
-              <span className={`badge ${q.underwritingDecision === 'bind' ? 'paid' : q.underwritingDecision === 'refer' ? 'referred' : 'denied'}`}>
+              <Badge variant="outline" className={`${q.underwritingDecision === 'bind' ? 'paid' : q.underwritingDecision === 'refer' ? 'referred' : 'denied'}`}>
                 {q.underwritingDecision === 'bind' ? '✓ Bind' : q.underwritingDecision === 'refer' ? '⚠ Refer — senior approval' : '✕ Decline'}
-              </span>
+              </Badge>
             </div>
             <div style={{ display: 'grid', gap: 6 }}>
               {q.guardrailChecks.map((c) => (
@@ -293,7 +296,7 @@ export default function Register({ onBind, pricing, guardrails, role }: Props) {
                   </span>
                   <span>
                     <span style={{ fontWeight: 650 }}>{c.label}</span>
-                    <span style={{ display: 'block', color: 'var(--muted)', fontSize: 11.5, lineHeight: 1.45 }}>{c.detail}</span>
+                    <span style={{ display: 'block', color: 'var(--text-muted)', fontSize: 11.5, lineHeight: 1.45 }}>{c.detail}</span>
                   </span>
                 </div>
               ))}
@@ -311,8 +314,7 @@ export default function Register({ onBind, pricing, guardrails, role }: Props) {
               </div>
             )
           ) : (
-            <button
-              className="btn primary"
+            <Button
               style={{ width: '100%', justifyContent: 'center', marginTop: 16 }}
               disabled={!canBind || q.underwritingDecision === 'decline'}
               onClick={handleBind}
@@ -324,14 +326,14 @@ export default function Register({ onBind, pricing, guardrails, role }: Props) {
                     ? `Submit for manager approval — ${eur(q.premiumAnnual)}/yr`
                     : `Bind with senior approval — ${eur(q.premiumAnnual)}/yr`
                   : `Bind policy — ${eur(q.premiumAnnual)}/yr`}
-            </button>
+            </Button>
           )}
           {q.underwritingDecision === 'decline' && (
-            <div className="sub" style={{ marginTop: 8 }}>Fix the failing guardrail above (add the mandatory control, lower the reach, or raise the deductible), or loosen the filing in Rates &amp; guardrails.</div>
+            <div className="sub" style={{ marginTop: 8 }}>Fix the failing guardrail above (add the mandatory control, lower the reach, or raise the deductible), or loosen the filing in Rates &amp; Guardrails.</div>
           )}
           {!canBind && <div className="sub" style={{ marginTop: 8 }}>Add an agent name and at least one declared tool to bind cover.</div>}
           <div className="sub" style={{ marginTop: 10 }}>Covered: verified agent errors (duplicate / wrong payments, wrong-list sends, accidental deletion, bad commitments). Excluded: regulatory fines, intentional acts, undeclared tools.</div>
-        </div>
+        </Card>
       </div>
     </div>
   );

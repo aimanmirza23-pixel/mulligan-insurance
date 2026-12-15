@@ -103,3 +103,9 @@ export function guardrailTotals(state: PortfolioState): GuardrailTotals {
 
 export const lrClass = (lr: number) => (lr > 1 ? 'bad' : lr > 0.65 ? 'warn' : 'good');
 export const pct = (n: number, digits = 0) => `${(n * 100).toFixed(digits)}%`;
+
+export function lrColor(lr: number) {
+  if (lr > 1) return 'var(--coral)';
+  if (lr > 0.65) return 'var(--amber)';
+  return 'var(--lime)';
+}

@@ -4,6 +4,9 @@ import {
   validateGuardrails, validatePricing,
 } from '../domain/rates';
 import { quote } from '../domain/underwriting';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
 import {
   AGENT_TYPE_LABELS, CONTROL_LABELS, TOOL_LABELS, eur,
   type AgentType, type ControlKey, type GuardrailsConfig, type PortfolioState, type PricingConfig,
@@ -91,8 +94,8 @@ export default function Rates({ state, onApply }: Props) {
       <div style={{ display: 'grid', gridTemplateColumns: '1.5fr 1fr', gap: 14, alignItems: 'start' }}>
         <div style={{ display: 'grid', gap: 14 }}>
           {/* ---- Premium rates ---- */}
-          <div className="card">
-            <h3>Premium rates</h3>
+          <Card>
+            <h3>Premium Rates</h3>
             <div className="sub">The waterfall inputs. Target loss ratio is the big lever: lower it and every new premium rises.</div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 14 }}>
               <NumField label={PRICING_BOUNDS.fxRateToMyr.label} value={draftP.fxRateToMyr} min={3} max={8} step={0.01} suffix="MYR / €1"
@@ -111,11 +114,11 @@ export default function Rates({ state, onApply }: Props) {
               <NumField label={PRICING_BOUNDS.minimumPremium.label} value={draftP.minimumPremium} min={500} max={10000} step={100}
                 onChange={(v) => setP('minimumPremium', v)} />
             </div>
-          </div>
+          </Card>
 
           {/* ---- Frequency & severity by type ---- */}
-          <div className="card">
-            <h3>Frequency &amp; severity by agent type</h3>
+          <Card>
+            <h3>Frequency &amp; Severity by Agent Type</h3>
             <div className="sub">Base failure rate per 1,000 actions, and average-severity as % of the largest transaction.</div>
             <table className="tbl" style={{ marginTop: 8 }}>
               <thead><tr><th>Agent type</th><th className="num">Base rate /1,000 actions</th><th className="num">Severity % of max tx</th><th className="num">Base risk points</th></tr></thead>
@@ -139,11 +142,11 @@ export default function Rates({ state, onApply }: Props) {
                   onChange={(v) => setP('toolSeverityAdd', { ...draftP.toolSeverityAdd, [k]: v })} />
               ))}
             </div>
-          </div>
+          </Card>
 
           {/* ---- Control credits ---- */}
-          <div className="card">
-            <h3>Control credits (risk points)</h3>
+          <Card>
+            <h3>Control Credits (Risk Points)</h3>
             <div className="sub">How many risk points each verified control removes — the risk-coach savings come from here.</div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '2px 20px', marginTop: 6 }}>
               {(Object.keys(CONTROL_LABELS) as ControlKey[]).map((k) => (
@@ -151,10 +154,10 @@ export default function Rates({ state, onApply }: Props) {
                   onChange={(v) => setP('controlPoints', { ...draftP.controlPoints, [k]: v })} />
               ))}
             </div>
-          </div>
+          </Card>
 
           {/* ---- Guardrails ---- */}
-          <div className="card">
+          <Card>
             <h3>Guardrails — Bind / Refer / Decline</h3>
             <div className="sub">Hard appetite limits evaluated on every quote, plus the claims auto-pay authority thresholds.</div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 14 }}>
@@ -188,13 +191,13 @@ export default function Rates({ state, onApply }: Props) {
                 </label>
               ))}
             </div>
-          </div>
+          </Card>
         </div>
 
         {/* ---- Side panel ---- */}
         <div style={{ display: 'grid', gap: 14, position: 'sticky', top: 18 }}>
-          <div className="card">
-            <h3>Filing actions</h3>
+          <Card>
+            <h3>Filing Actions</h3>
             {adjustments.length > 0 && (
               <div className="notice amber" style={{ margin: '10px 0' }}>
                 <strong>Guardrail clamps ({adjustments.length}):</strong>
@@ -204,22 +207,22 @@ export default function Rates({ state, onApply }: Props) {
               </div>
             )}
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
-              <button className="btn primary" onClick={apply} disabled={!dirty}>Apply filing to new business</button>
-              <button className="btn" onClick={resetDrafts}>Reset drafts to defaults</button>
+              <Button onClick={apply} disabled={!dirty}>Apply filing to new business</Button>
+              <Button  variant="outline" onClick={resetDrafts}>Reset to defaults</Button>
             </div>
-            {appliedAt && <div className="notice lime" style={{ marginTop: 12 }}>✓ Filing applied at {appliedAt}. New quotes in Register &amp; price use it immediately; bound premiums are unchanged.</div>}
+            {appliedAt && <div className="notice lime" style={{ marginTop: 12 }}>✓ Filing applied at {appliedAt}. New quotes in Register &amp; Price an Agent use it immediately; bound premiums are unchanged.</div>}
             <div className="sub" style={{ marginTop: 10 }}>
               Current filing: FX €1 = RM{state.pricing.fxRateToMyr.toFixed(2)} · target LR {(state.pricing.targetLossRatio * 100).toFixed(0)}% · fast-track &gt; {eur(state.guardrails.fastTrackThreshold)} · decline ≥ {state.guardrails.declineScore} · refer ≥ {state.guardrails.referScore}.
             </div>
-          </div>
+          </Card>
 
-          <div className="card">
-            <h3>Shadow check — existing book under draft filing</h3>
+          <Card>
+            <h3>Shadow Check — Existing Book Under Draft Filing</h3>
             <div className="sub" style={{ marginBottom: 10 }}>What Bind / Refer / Decline *would* say today. Bound premiums don't move; this previews renewal appetite.</div>
             <div style={{ display: 'flex', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
-              <span className="badge paid">{shadowCounts.bind} bind</span>
-              <span className="badge referred">{shadowCounts.refer} refer</span>
-              <span className="badge denied">{shadowCounts.decline} decline</span>
+              <Badge variant="outline" className="paid">{shadowCounts.bind} bind</Badge>
+              <Badge variant="outline" className="referred">{shadowCounts.refer} refer</Badge>
+              <Badge variant="outline" className="denied">{shadowCounts.decline} decline</Badge>
             </div>
             <table className="tbl">
               <tbody>
@@ -231,23 +234,23 @@ export default function Rates({ state, onApply }: Props) {
                     </td>
                     <td className="num mono" style={{ fontSize: 12 }}>{eur(s.premium)}<span style={{ color: 'var(--faint)' }}> (bound {eur(s.bound)})</span></td>
                     <td style={{ textAlign: 'right' }}>
-                      <span className={`badge ${s.decision === 'bind' ? 'paid' : s.decision === 'refer' ? 'referred' : 'denied'}`}>{s.decision}</span>
+                      <Badge variant="outline" className={`${s.decision === 'bind' ? 'paid' : s.decision === 'refer' ? 'referred' : 'denied'}`}>{s.decision}</Badge>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
-          </div>
+          </Card>
 
-          <div className="card">
-            <h3>Why guardrails have hard bounds</h3>
+          <Card>
+            <h3>Why Guardrails Have Hard Bounds</h3>
             <div className="sub" style={{ lineHeight: 1.6 }}>
               A filing is a regulated artefact: a typo shouldn't be able to set the target loss ratio to 900%,
               disable the decline threshold, or make the small-claim limit exceed the fast-track.
               Every field is clamped, cross-checked (refer &lt; decline, small &lt; fast-track), and the clamp is
               reported before applying. Same philosophy as the claims engine: <em>fast where it's safe, human where it isn't</em>.
             </div>
-          </div>
+          </Card>
         </div>
       </div>
     </div>

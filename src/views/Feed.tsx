@@ -263,6 +263,11 @@ function ReportForm({ state, onSubmit }: { state: PortfolioState; onSubmit: (inc
           <span className="lbl">Legacy path bypassed guardrails</span>
         </label>
       </div>
+      {active.length === 0 && (
+        <div className="notice amber" style={{ marginTop: 10 }}>
+          No active policies yet. Register an agent first so a claim has a policy to attach to.
+        </div>
+      )}
       <button className="btn primary" style={{ width: '100%', justifyContent: 'center', marginTop: 12 }} disabled={!policy} onClick={submit}>
         Submit incident → guardrails + claim
       </button>

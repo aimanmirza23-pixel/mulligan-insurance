@@ -22,11 +22,11 @@ npm run build      # production build → dist/ (relative paths, works on GitHub
 ```
 
 State persists in localStorage; **↺ Reset demo** (top right) restores the
-seeded demo portfolio: 4 agents, 15 tracked actions, 11 claims, RM 709,896 GWP
-(97% loss ratio). The set is intentionally small: one agent per story — a
-profitable support desk, a refunds agent, a data-ops agent bleeding at 135%,
-and a comms agent at 126% — so every claim path (auto-pay, fast-track,
-referred, denied) is visible without scrolling.
+book to an empty state — **no demo data**. Register your first agent to get a
+real risk score and premium; every incident, claim and guardrail verdict from
+then on is live. State is versioned (`mulligan-v3`), so an older saved demo
+book in a browser is ignored. `buildSeedState()` exists only as a unit-test
+fixture and is never used by the app.
 
 ## What's inside
 

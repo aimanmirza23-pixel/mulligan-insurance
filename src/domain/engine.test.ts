@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { quote, controlDelta } from './underwriting';
 import { decideClaim } from './claims';
-import { buildSeedState } from './seed';
+import { buildEmptyState, buildSeedState } from './seed';
 import { extractFromDescription } from './extract';
 import { DEFAULT_PRICING, validatePricing } from './rates';
 import { demoQueue, FULL_EVIDENCE, incidentToAction } from './incidents';
@@ -254,6 +254,18 @@ describe('MYR conversion & role workflow primitives', () => {
     const c = decideClaim(pending, incident({}), [], 9301);
     expect(c.status).toBe('denied');
     expect(c.reasonCode).toBe('NO_POLICY');
+  });
+});
+
+describe('live (production) start', () => {
+  it('starts with a genuinely empty book, not demo data', () => {
+    const s = buildEmptyState();
+    expect(s.policies).toHaveLength(0);
+    expect(s.claims).toHaveLength(0);
+    expect(s.incidents).toHaveLength(0);
+    expect(s.guardrailEvents).toHaveLength(0);
+    expect(s.policySeq).toBe(0);
+    expect(s.pricing.fxRateToMyr).toBe(DEFAULT_PRICING.fxRateToMyr);
   });
 });
 

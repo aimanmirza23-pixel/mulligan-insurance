@@ -122,6 +122,24 @@ const SEEDED_EVENTS: PortfolioState['guardrailEvents'] = [
   { id: 'gr-seed-3', policyId: 'pol-004', agentName: 'DataOps ETL Agent', tool: 'deleteData', perilLabel: 'Deletion without dual approval', amount: 9500, verdict: 'escalate', status: 'released', ruleId: 'rec-dual', ruleLabel: 'Dual approval for destructive actions', reason: 'Escalated: destructive action held for dual approval, then released by a second human (loss followed — now a claim).', preventedAmount: 0, source: 'seed', atLabel: '3 Nov' },
 ];
 
+/** Production start: a real, empty book. No pre-loaded policies, claims or incidents. */
+export function buildEmptyState(): PortfolioState {
+  return {
+    policies: [],
+    incidents: [],
+    claims: [],
+    capitalBuffer: 250000,
+    incidentSeq: 0,
+    claimSeq: 0,
+    policySeq: 0,
+    pricing: JSON.parse(JSON.stringify(DEFAULT_PRICING)) as PortfolioState['pricing'],
+    guardrails: { ...DEFAULT_GUARDRAILS },
+    guardrailEvents: [],
+    guardrailSeq: 0,
+  };
+}
+
+/** Test fixture only — the app never starts from this. */
 export function buildSeedState(): PortfolioState {
   const policies: Policy[] = APPS.map(({ app, daysAgo }) => ({
     id: app.id,

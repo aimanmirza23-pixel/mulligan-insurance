@@ -15,20 +15,24 @@ export default function Dashboard({ state, role, onOpenClaim, go }: Props) {
   const rows = perType(state);
   const worst = rows[0];
   const recent = [...state.claims].slice(-6).reverse();
+  const empty = state.policies.length === 0;
+  const maxTxn = Math.max(0, ...state.policies.map((p) => p.application.maxTransaction));
 
   return (
     <div>
-      <div className="grid kpis" style={{ marginBottom: 14 }}>
-        <Kpi label="Gross written premium" value={eur(t.gwp)} note="Annual premium across active agent policies" />
-        <Kpi label="Earned premium · 90 days" value={eur(t.earned)} note="Premium earned in the current quarter" />
-        <Kpi label="Claims paid" value={eur(t.paid)} note={`${t.paidClaims} claims paid · ${t.deniedClaims} denied · ${t.openReferrals} awaiting a human`} />
-        <Kpi
-          label="Loss ratio (paid)"
-          value={pct(t.lossRatio)}
-          tone={lrClass(t.lossRatio)}
-          note={<>Target ≤ 65%. Underwriting result this quarter: <span className={t.underwritingResult >= 0 ? 'good' : 'bad'}>{eur(t.underwritingResult)}</span></>}
-        />
-      </div>
+      {role === 'manager' && !empty && (
+        <div className="grid kpis" style={{ marginBottom: 14 }}>
+          <Kpi label="Gross written premium" value={eur(t.gwp)} note="Annual premium across active agent policies" />
+          <Kpi label="Earned premium · 90 days" value={eur(t.earned)} note="Premium earned in the current quarter" />
+          <Kpi label="Claims paid" value={eur(t.paid)} note={`${t.paidClaims} claims paid · ${t.deniedClaims} denied · ${t.openReferrals} awaiting a human`} />
+          <Kpi
+            label="Loss ratio (paid)"
+            value={pct(t.lossRatio)}
+            tone={lrClass(t.lossRatio)}
+            note={<>Target ≤ 65%. Underwriting result this quarter: <span className={t.underwritingResult >= 0 ? 'good' : 'bad'}>{eur(t.underwritingResult)}</span></>}
+          />
+        </div>
+      )}
 
       {worst && worst.lossRatio > 1 && (
         <div className="notice coral" style={{ marginBottom: 14 }}>
@@ -37,7 +41,7 @@ export default function Dashboard({ state, role, onOpenClaim, go }: Props) {
         </div>
       )}
 
-      {role !== 'manager' && (
+      {role !== 'manager' && !empty && (
         <div className="card" style={{ marginBottom: 14 }}>
           {role === 'claimant' ? (
             <>
@@ -69,12 +73,45 @@ export default function Dashboard({ state, role, onOpenClaim, go }: Props) {
           )}
         </div>
       )}
-      {role === 'manager' && (
+      {role === 'manager' && !empty && (
         <div className="notice blue" style={{ marginBottom: 14 }}>
           <strong>Manager desk:</strong> {state.policies.filter((p) => p.status === 'pending').length} pending application(s) in Agents · filing FX €1 = RM{state.pricing.fxRateToMyr.toFixed(2)}, target LR {(state.pricing.targetLossRatio * 100).toFixed(0)}% · {t.openReferrals} referred claims · {gr.escalatedPending} held escalations. Switch roles (left rail) to see the claimant/officer experience on this same live data.
         </div>
       )}
 
+      {empty ? (
+        <div className="card" style={{ maxWidth: 760 }}>
+          <h3>Your book is empty — this is the live version</h3>
+          <div className="sub" style={{ marginBottom: 14 }}>
+            There is no pre-loaded demo data. Register an agent to get a real risk score and premium,
+            then report an incident: guardrails evaluate it before execution and a claim is opened with
+            its full decision trace. Every change is saved in this browser and syncs to other open tabs instantly.
+          </div>
+          <div style={{ display: 'grid', gap: 10, marginBottom: 16 }}>
+            {[
+              ['1', 'Register & price an agent', 'Declare its tools, money reach and safety controls.'],
+              ['2', 'Report an incident', 'Enter the loss in RM; the guardrail engine and claims engine run live.'],
+              ['3', 'Work the claim', 'Claimants submit evidence, officers decide referrals, managers see the book.'],
+            ].map(([n, title, body]) => (
+              <div key={n} style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
+                <span className="mono" style={{ width: 22, height: 22, borderRadius: 6, background: 'rgba(22,50,79,.08)', color: 'var(--brand)', fontWeight: 800, fontSize: 12, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flex: '0 0 22px' }}>{n}</span>
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: 13 }}>{title}</div>
+                  <div style={{ fontSize: 12.5, color: 'var(--muted)', marginTop: 2 }}>{body}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            {(role === 'claimant' || role === 'manager') && (
+              <button className="btn primary" onClick={() => go('register')}>+ Register your first agent</button>
+            )}
+            {role === 'claimant' && <button className="btn" onClick={() => go('feed')}>Report an incident</button>}
+            {(role === 'officer' || role === 'manager') && <button className="btn" onClick={() => go('feed')}>Open the incident feed</button>}
+            {role === 'manager' && <button className="btn" onClick={() => go('stress')}>Stress test the empty book</button>}
+          </div>
+        </div>
+      ) : (
       <div className="grid" style={{ gridTemplateColumns: '1.55fr 1fr', alignItems: 'start' }}>
         <div style={{ display: 'grid', gap: 14 }}>
           <div className="card">
@@ -163,7 +200,7 @@ export default function Dashboard({ state, role, onOpenClaim, go }: Props) {
               <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: 'var(--muted)' }}>Free capital buffer</span><span className="mono" style={{ fontWeight: 700 }}>{eur(state.capitalBuffer)}</span></div>
               <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: 'var(--muted)' }}>Claims paid (quarter)</span><span className="mono" style={{ fontWeight: 700 }}>{eur(t.paid)}</span></div>
               <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: 'var(--muted)' }}>Buffer coverage</span><span className="mono" style={{ fontWeight: 700, color: 'var(--lime)' }}>{t.paid ? `${(state.capitalBuffer / t.paid).toFixed(1)}× paid claims` : '—'}</span></div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: 'var(--muted)' }}>Largest single payout risk</span><span className="mono" style={{ fontWeight: 700 }}>{eur(18400)} fast-track</span></div>
+              <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: 'var(--muted)' }}>Largest single transaction</span><span className="mono" style={{ fontWeight: 700 }}>{eur(maxTxn)}</span></div>
             </div>
             <div className="sub" style={{ marginTop: 12 }}>Run the stress test to see whether the buffer survives a bad month.</div>
           </div>
@@ -204,6 +241,7 @@ export default function Dashboard({ state, role, onOpenClaim, go }: Props) {
           </div>
         </div>
       </div>
+      )}
     </div>
   );
 }

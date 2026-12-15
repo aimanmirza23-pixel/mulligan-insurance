@@ -143,7 +143,7 @@ export default function Feed({ state, role, onIncidents, onOpenClaim, onResolveE
                     <span style={{ fontSize: 11.5, color: 'var(--faint)' }}>{inc.agentName} · {inc.occurredLabel}</span>
                   </div>
                   <div style={{ fontSize: 12.5, color: 'var(--text-muted)', marginTop: 4, lineHeight: 1.5 }}>{inc.description}</div>
-                  {pendingEv && (
+                  {pendingEv && role !== 'claimant' && (
                     <div style={{ display: 'flex', gap: 8, marginTop: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                       <span style={{ fontSize: 12.5, color: 'var(--amber)' }}>Held by “{pendingEv.ruleLabel}” — decide:</span>
                       <Button  size="sm" onClick={() => onResolveEscalation(pendingEv.id, true)}>Release action</Button>

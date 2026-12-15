@@ -205,6 +205,7 @@ export default function App() {
 
   /** Human release/block of a guardrail-escalated action held in the feed. */
   const resolveEscalation = (eventId: string, release: boolean) => {
+    if (role === 'claimant') return;
     setState((s) => {
       const ev = (s.guardrailEvents ?? []).find((e) => e.id === eventId);
       if (!ev || ev.status !== 'escalated_pending' || !ev.incident) return s;
@@ -229,6 +230,7 @@ export default function App() {
 
   /** Save a customer-authored guardrail set (going forward; bound premium unchanged). */
   const updatePolicyGuardrails = (policyId: string, rules: NonNullable<AgentApplication['guardrails']>) => {
+    if (role === 'officer') return;
     setState((s) => ({
       ...s,
       policies: s.policies.map((p) => (p.id === policyId ? { ...p, application: { ...p.application, guardrails: rules } } : p)),
@@ -236,6 +238,7 @@ export default function App() {
   };
 
   const handleHumanDecide = (claimId: string, approve: boolean) => {
+    if (role === 'claimant') return;
     setState((s) => {
       const claim = s.claims.find((c) => c.id === claimId);
       if (!claim) return s;
@@ -248,6 +251,7 @@ export default function App() {
 
   /** Claimant submits the missing evidence on a referred claim → engine re-decides live. */
   const resubmitEvidence = (claimId: string) => {
+    if (role !== 'claimant') return;
     setState((s) => {
       const claim = s.claims.find((c) => c.id === claimId);
       if (!claim || claim.status !== 'referred') return s;
@@ -266,13 +270,18 @@ export default function App() {
     });
   };
 
-  const approvePolicy = (policyId: string) =>
+  const approvePolicy = (policyId: string) => {
+    if (role !== 'manager') return;
     setState((s) => ({ ...s, policies: s.policies.map((p) => (p.id === policyId ? { ...p, status: 'active' as const } : p)) }));
+  };
 
-  const rejectPolicy = (policyId: string) =>
+  const rejectPolicy = (policyId: string) => {
+    if (role !== 'manager') return;
     setState((s) => ({ ...s, policies: s.policies.filter((p) => p.id !== policyId) }));
+  };
 
   const toggleSuspend = (policyId: string) => {
+    if (role !== 'manager') return;
     setState((s) => ({
       ...s,
       policies: s.policies.map((p) => (p.id === policyId ? { ...p, status: p.status === 'active' ? 'suspended' as const : p.status === 'suspended' ? 'active' as const : p.status } : p)),
@@ -280,6 +289,7 @@ export default function App() {
   };
 
   const applyFiling = (pricing: PricingConfig, guardrails: GuardrailsConfig) => {
+    if (role !== 'manager') return;
     setState((s) => ({ ...s, pricing, guardrails }));
   };
 
@@ -301,7 +311,7 @@ export default function App() {
         </div>
         <nav>
           <div className="nav-group-label">Underwriting</div>
-          {['dashboard', 'register', 'rates', 'safety'].map((n) => {
+          {(['dashboard', 'register', 'rates', 'safety'] as View[]).filter((n) => ROLE_VIEWS[role].includes(n)).map((n) => {
             const meta = VIEW_META[n as View];
             const Comp = VIEW_ICONS[n as View];
             return (
@@ -311,7 +321,7 @@ export default function App() {
             );
           })}
           <div className="nav-group-label">Claims</div>
-          {['feed', 'claims', 'agents'].map((n) => {
+          {(['feed', 'claims', 'agents'] as View[]).filter((n) => ROLE_VIEWS[role].includes(n)).map((n) => {
             const meta = VIEW_META[n as View];
             const Comp = VIEW_ICONS[n as View];
             return (
@@ -322,7 +332,7 @@ export default function App() {
             );
           })}
           <div className="nav-group-label">Control</div>
-          {['stress'].map((n) => {
+          {(['stress'] as View[]).filter((n) => ROLE_VIEWS[role].includes(n)).map((n) => {
             const meta = VIEW_META[n as View];
             const Comp = VIEW_ICONS[n as View];
             return (

@@ -361,7 +361,7 @@ export default function App() {
             </div>
             <span className="live-pill"><span className="pulse" /> GWP {eur(t.gwp)} · LR {(t.lossRatio * 100).toFixed(0)}% · €1 = RM{state.pricing.fxRateToMyr.toFixed(2)}</span>
             <Badge variant="outline" className="mono" title="Last state update (all roles share this live state)">{ROLE_LABELS[role]}{updatedAt ? ` · updated ${updatedAt}` : ''}</Badge>
-            <Button  variant="outline" size="sm" onClick={resetBook} title="Clear all policies, claims and incidents to start a fresh book"><IconReset /> Reset book</Button>
+            <Button variant="outline" size="sm" onClick={resetDemo} title="Restore the seeded demo portfolio"><IconReset /> Reset demo</Button>
           </div>
         </div>
 

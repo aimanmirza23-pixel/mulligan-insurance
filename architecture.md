@@ -77,7 +77,7 @@ flowchart LR
 | `domain/extract.ts` | Deterministic stand-in for an LLM risk extractor; injection quarantine | `extractFromDescription` |
 | `domain/stress.ts` | 100-incident month through the claims engine; 2,000-run Monte Carlo | `stressMonth`, `monteCarlo` |
 | `App.tsx` (roles) | Role switcher + per-role nav/actions; pending-approval queue (`Policy.status: 'pending'`), evidence resubmission re-decision, cross-tab `storage` sync, FX application | `ROLE_VIEWS`, `resubmitEvidence`, `approvePolicy` |
-| `domain/seed.ts` | The seeded book: 6 bound policies, 27 incidents, 18 claims | `buildSeedState` |
+| `domain/seed.ts` | The demo book: 4 bound policies, 15 tracked actions, 11 claims — one agent per story (29% / 61% / 135% / 126% loss ratios) | `buildSeedState` |
 | `lib/metrics.ts` | Portfolio aggregation (per-type GWP/earned/paid/loss ratio, totals) | `perType`, `totals`, `earnedFor` |
 | `views/*` | One screen per job (Dashboard, Register, Feed, Claims, Agents, Stress, Rates) | — |
 | `App.tsx` | Composition root: holds `PortfolioState`, routes views, persists, applies filings, feeds incidents into claims | — |

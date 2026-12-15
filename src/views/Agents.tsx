@@ -1,6 +1,9 @@
 import { earnedFor } from '../lib/metrics';
 import { AGENT_TYPE_LABELS, TOOL_LABELS, eur, type PortfolioState, type Role } from '../domain/types';
-import { lrColor } from '../components/ui';
+import { lrColor } from '../lib/metrics';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
 
 interface Props {
   state: PortfolioState;
@@ -30,17 +33,17 @@ export default function Agents({ state, role, onToggleSuspend, onOpenSafety, onA
         const prevented = agentEvents.filter((e) => e.status === 'blocked').reduce((s, e) => s + e.preventedAmount, 0);
         const activeRules = (app.guardrails ?? []).filter((r) => r.enabled).length;
         return (
-          <div key={p.id} className="card">
+          <Card key={p.id}>
             <div style={{ display: 'flex', gap: 14, alignItems: 'flex-start', flexWrap: 'wrap' }}>
               <div className={`grade-badge grade-${p.quote.grade}`}>{p.quote.grade}</div>
               <div style={{ minWidth: 220 }}>
                 <div style={{ fontSize: 16, fontWeight: 800 }}>{app.name}</div>
-                <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>{app.company} · {AGENT_TYPE_LABELS[app.agentType]} · incepted {p.inceptionLabel}</div>
+                <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>{app.company} · {AGENT_TYPE_LABELS[app.agentType]} · incepted {p.inceptionLabel}</div>
                 <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
-                  <span className={`badge ${p.status === 'active' ? 'paid' : p.status === 'pending' ? 'referred' : 'denied'}`}>{p.status === 'active' ? '● Active' : p.status === 'pending' ? '⏳ Awaiting manager approval' : '○ Suspended'}</span>
-                  <span className="badge mono">risk {p.quote.riskScore}/100</span>
-                  {declaredTools.map((k) => <span key={k} className="badge">{TOOL_LABELS[k].split(' /')[0]}</span>)}
-                  <span className="badge mono" title="Enforceable runtime guardrails — edit in Safety Studio">🛡 {activeRules} guardrails{prevented ? ` · blocked ${eur(prevented)}` : ''}</span>
+                  <Badge variant="outline" className={`${p.status === 'active' ? 'paid' : p.status === 'pending' ? 'referred' : 'denied'}`}>{p.status === 'active' ? '● Active' : p.status === 'pending' ? '⏳ Awaiting manager approval' : '○ Suspended'}</Badge>
+                  <Badge variant="outline" className="mono">risk {p.quote.riskScore}/100</Badge>
+                  {declaredTools.map((k) => <Badge key={k}  variant="outline">{TOOL_LABELS[k].split(' /')[0]}</Badge>)}
+                  <Badge variant="outline" className="mono" title="Enforceable runtime guardrails — edit in Safety Studio">🛡 {activeRules} guardrails{prevented ? ` · blocked ${eur(prevented)}` : ''}</Badge>
                 </div>
               </div>
               <div style={{ marginLeft: 'auto', display: 'flex', gap: 22, flexWrap: 'wrap' }}>
@@ -62,18 +65,18 @@ export default function Agents({ state, role, onToggleSuspend, onOpenSafety, onA
                 <div style={{ display: 'flex', gap: 8, alignSelf: 'center', flexWrap: 'wrap' }}>
                   {p.status === 'pending' && role === 'manager' && (
                     <>
-                      <button className="btn small primary" onClick={() => onApprovePolicy(p.id)}>✓ Approve &amp; bind</button>
-                      <button className="btn small danger" onClick={() => onRejectPolicy(p.id)}>Reject</button>
+                      <Button  size="sm" onClick={() => onApprovePolicy(p.id)}>Approve &amp; bind</Button>
+                      <Button  variant="destructive" size="sm" onClick={() => onRejectPolicy(p.id)}>Decline</Button>
                     </>
                   )}
                   {p.status === 'pending' && role !== 'manager' && (
-                    <span className="badge referred">⏳ Manager approval pending — not covered yet</span>
+                    <Badge variant="outline" className="referred">⏳ Manager approval pending — not covered yet</Badge>
                   )}
-                  <button className="btn small" onClick={onOpenSafety}>🛡 Safety Studio</button>
+                  <Button  variant="outline" size="sm" onClick={onOpenSafety}>Open Safety Studio</Button>
                   {role === 'manager' && p.status !== 'pending' && (
-                    <button className="btn small" onClick={() => onToggleSuspend(p.id)}>
+                    <Button  variant="outline" size="sm" onClick={() => onToggleSuspend(p.id)}>
                       {p.status === 'active' ? 'Suspend policy' : 'Reinstate policy'}
-                    </button>
+                    </Button>
                   )}
                 </div>
               </div>
@@ -81,8 +84,8 @@ export default function Agents({ state, role, onToggleSuspend, onOpenSafety, onA
             <div className="bar-track" style={{ marginTop: 14, height: 8 }}>
               <div className="bar-fill" style={{ width: `${Math.min(100, lr * 100)}%`, background: lrColor(lr) }} />
             </div>
-            {app.safetyRules && <div style={{ fontSize: 12.5, color: 'var(--muted)', marginTop: 10 }}><strong style={{ color: 'var(--text)' }}>Declared safety rules:</strong> {app.safetyRules}</div>}
-          </div>
+            {app.safetyRules && <div style={{ fontSize: 12.5, color: 'var(--text-muted)', marginTop: 10 }}><strong style={{ color: 'var(--text)' }}>Declared safety rules:</strong> {app.safetyRules}</div>}
+          </Card>
         );
       })}
     </div>

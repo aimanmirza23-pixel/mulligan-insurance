@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { demoQueue, randomIncident } from '../domain/incidents';
 import { eur, getFxRate, myrToBase, type Claim, type Incident, type PortfolioState, type Role } from '../domain/types';
 import { StatusBadge } from '../components/ui';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
 
 interface Props {
   state: PortfolioState;
@@ -69,48 +72,48 @@ export default function Feed({ state, role, onIncidents, onOpenClaim, onResolveE
       <div style={{ display: 'grid', gap: 14, position: 'sticky', top: 18 }}>
         {role === 'claimant' && <ReportForm state={state} onSubmit={(inc) => { setLastNewId(inc.id); onIncidents([inc]); }} />}
         {role !== 'claimant' && (
-        <div className="card">
-          <h3>Simulation controls</h3>
+        <Card>
+          <h3>Simulation Controls</h3>
           <div className="sub" style={{ marginBottom: 12 }}>
             A simulated telemetry feed from the insured agents. Most actions are fine — when one fails, a claim opens automatically and the engine decides in seconds.
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <button className="btn primary" onClick={() => { if (queueDone) resetQueue(); setPlaying((p) => !p); }}>
-              {playing ? '❚❚ Pause feed' : queueDone ? '↺ Replay demo queue' : '▶ Play curated queue'}
-            </button>
-            <button className="btn" onClick={() => { setPlaying(false); step(); }} disabled={queueDone}>Step ▸</button>
-            <button className="btn" onClick={resetQueue}>Reset queue</button>
+            <Button onClick={() => { if (queueDone) resetQueue(); setPlaying((p) => !p); }}>
+              {playing ? 'Pause feed' : queueDone ? 'Replay demo queue' : 'Play demo queue'}
+            </Button>
+            <Button  variant="outline" onClick={() => { setPlaying(false); step(); }} disabled={queueDone}>Step</Button>
+            <Button  variant="outline" onClick={resetQueue}>Reset queue</Button>
           </div>
-          <div style={{ marginTop: 10, fontSize: 12.5, color: 'var(--muted)' }}>
+          <div style={{ marginTop: 10, fontSize: 12.5, color: 'var(--text-muted)' }}>
             Demo queue: <strong className="mono">{queueIdx}/{queue.length}</strong> events played.
             {queueDone && ' Queue finished — replay it, or fire random incidents on the real portfolio.'}
           </div>
           <div className="bar-track" style={{ marginTop: 8 }}>
             <div className="bar-fill" style={{ width: `${queue.length ? (queueIdx / queue.length) * 100 : 0}%`, background: 'var(--lime)' }} />
           </div>
-          <button className="btn" style={{ width: '100%', justifyContent: 'center', marginTop: 14 }} onClick={randomStep}>
-            ⚡ Fire one random incident
-          </button>
+          <Button  variant="outline" style={{ width: '100%', justifyContent: 'center', marginTop: 14 }} onClick={randomStep}>
+            Fire random incident
+          </Button>
           <div className="sub" style={{ marginTop: 8 }}>Random incidents are weighted by each agent's declared risk score — riskier agents fail more often.</div>
-        </div>
+        </Card>
         )}
 
-        <div className="card">
-          <h3>What to watch for</h3>
+        <Card>
+          <h3>What to Watch For</h3>
           <div style={{ display: 'grid', gap: 9, marginTop: 10, fontSize: 13, lineHeight: 1.5 }}>
-            <div><span className="badge paid">Auto-paid</span> <span style={{ color: 'var(--muted)' }}>— verified loss over <strong>{eur(state.guardrails.fastTrackThreshold)}</strong> fast-tracks; small clean losses pay too.</span></div>
-            <div><span className="badge referred">Referred</span> <span style={{ color: 'var(--muted)' }}>— missing evidence or a third same-cause loss goes to a human adjuster.</span></div>
-            <div><span className="badge denied">Denied</span> <span style={{ color: 'var(--muted)' }}>— undeclared tools, excluded perils (fines), or losses inside the deductible.</span></div>
-            <div><span className="badge fine">Fine</span> <span style={{ color: 'var(--muted)' }}>— correctly executed actions pass through with no claim at all.</span></div>
-            <div><span className="badge denied">🛡 Blocked</span> <span style={{ color: 'var(--muted)' }}>— a runtime guardrail stopped the action before execution. No loss, no claim: prevented amount shown.</span></div>
-            <div><span className="badge referred">Escalated</span> <span style={{ color: 'var(--muted)' }}>— held for a human. Release it and it executes (and may claim); block it and nothing happens.</span></div>
-            <div><span className="badge referred">Bypassed</span> <span style={{ color: 'var(--muted)' }}>— the action skipped the guardrail engine entirely (legacy path). Insurance covers what guardrails never saw.</span></div>
+            <div><Badge variant="outline" className="paid">Auto-paid</Badge> <span style={{ color: 'var(--text-muted)' }}>— verified loss over <strong>{eur(state.guardrails.fastTrackThreshold)}</strong> fast-tracks; small clean losses pay too.</span></div>
+            <div><Badge variant="outline" className="referred">Referred</Badge> <span style={{ color: 'var(--text-muted)' }}>— missing evidence or a third same-cause loss goes to a human adjuster.</span></div>
+            <div><Badge variant="outline" className="denied">Denied</Badge> <span style={{ color: 'var(--text-muted)' }}>— undeclared tools, excluded perils (fines), or losses inside the deductible.</span></div>
+            <div><Badge variant="outline" className="fine">Fine</Badge> <span style={{ color: 'var(--text-muted)' }}>— correctly executed actions pass through with no claim at all.</span></div>
+            <div><Badge variant="outline" className="denied">Blocked</Badge> <span style={{ color: 'var(--text-muted)' }}>— a runtime guardrail stopped the action before execution. No loss, no claim: prevented amount shown.</span></div>
+            <div><Badge variant="outline" className="referred">Escalated</Badge> <span style={{ color: 'var(--text-muted)' }}>— held for a human. Release it and it executes (and may claim); block it and nothing happens.</span></div>
+            <div><Badge variant="outline" className="referred">Bypassed</Badge> <span style={{ color: 'var(--text-muted)' }}>— the action skipped the guardrail engine entirely (legacy path). Insurance covers what guardrails never saw.</span></div>
           </div>
-        </div>
+        </Card>
       </div>
 
-      <div className="card">
-        <h3>Live incident stream</h3>
+      <Card>
+        <h3>Live Incident Stream</h3>
         <div className="sub" style={{ marginBottom: 12 }}>Newest first. Click a claim chip to see the full decision trace and why it paid (or didn't).</div>
         <div style={{ display: 'grid', gap: 9 }}>
           {stream.map((inc) => {
@@ -128,36 +131,36 @@ export default function Feed({ state, role, onIncidents, onOpenClaim, onResolveE
                   <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                     <strong style={{ fontSize: 13.5 }}>{inc.perilLabel}</strong>
                     {inc.outcome === 'blocked' ? (
-                      <span className="badge denied">🛡 Blocked · prevented {eur(inc.amount ?? inc.loss)}</span>
+                      <Badge variant="outline" className="denied">🛡 Blocked · prevented {eur(inc.amount ?? inc.loss)}</Badge>
                     ) : inc.outcome === 'escalated' ? (
-                      <span className="badge referred">Escalated · held {eur(inc.amount ?? inc.loss)}</span>
+                      <Badge variant="outline" className="referred">Escalated · held {eur(inc.amount ?? inc.loss)}</Badge>
                     ) : isFail ? (
-                      <span className="badge denied">Failure · loss {eur(inc.loss)}</span>
+                      <Badge variant="outline" className="denied">Failure · loss {eur(inc.loss)}</Badge>
                     ) : (
-                      <span className="badge fine">No loss</span>
+                      <Badge variant="outline" className="fine">No loss</Badge>
                     )}
-                    {guarded?.status === 'bypassed' && <span className="badge referred">Guardrails bypassed</span>}
+                    {guarded?.status === 'bypassed' && <Badge variant="outline" className="referred">Guardrails bypassed</Badge>}
                     <span style={{ fontSize: 11.5, color: 'var(--faint)' }}>{inc.agentName} · {inc.occurredLabel}</span>
                   </div>
-                  <div style={{ fontSize: 12.5, color: 'var(--muted)', marginTop: 4, lineHeight: 1.5 }}>{inc.description}</div>
+                  <div style={{ fontSize: 12.5, color: 'var(--text-muted)', marginTop: 4, lineHeight: 1.5 }}>{inc.description}</div>
                   {pendingEv && (
                     <div style={{ display: 'flex', gap: 8, marginTop: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                       <span style={{ fontSize: 12.5, color: 'var(--amber)' }}>Held by “{pendingEv.ruleLabel}” — decide:</span>
-                      <button className="btn small primary" onClick={() => onResolveEscalation(pendingEv.id, true)}>Release action ▸</button>
-                      <button className="btn small danger" onClick={() => onResolveEscalation(pendingEv.id, false)}>Block it</button>
+                      <Button  size="sm" onClick={() => onResolveEscalation(pendingEv.id, true)}>Release action</Button>
+                      <Button  variant="destructive" size="sm" onClick={() => onResolveEscalation(pendingEv.id, false)}>Block action</Button>
                     </div>
                   )}
                   {claim && (
-                    <button
-                      className="btn small"
+                    <Button
+                       variant="outline" size="sm"
                       style={{ marginTop: 8 }}
                       onClick={() => onOpenClaim(claim)}
                     >
                       <span className="mono" style={{ fontWeight: 800 }}>{claim.reference}</span>
                       <StatusBadge status={claim.status} />
-                      <span className="mono" style={{ color: claim.payout ? 'var(--lime)' : 'var(--muted)', fontWeight: 700 }}>{eur(claim.payout)}</span>
+                      <span className="mono" style={{ color: claim.payout ? 'var(--lime)' : 'var(--text-muted)', fontWeight: 700 }}>{eur(claim.payout)}</span>
                       <span style={{ color: 'var(--faint)' }}>{claim.reasonCode}</span>
-                    </button>
+                    </Button>
                   )}
                   {isFail && !claim && <div style={{ fontSize: 12, color: 'var(--faint)', marginTop: 6 }}>No claim opened.</div>}
                 </div>
@@ -165,7 +168,7 @@ export default function Feed({ state, role, onIncidents, onOpenClaim, onResolveE
             );
           })}
         </div>
-      </div>
+      </Card>
     </div>
   );
 }
@@ -225,8 +228,8 @@ function ReportForm({ state, onSubmit }: { state: PortfolioState; onSubmit: (inc
   };
 
   return (
-    <div className="card">
-      <h3>Report an incident (claimant)</h3>
+    <Card>
+      <h3>Report an Incident (Claimant)</h3>
       <div className="sub" style={{ marginBottom: 10 }}>
         Enter a loss in <strong>RM</strong> (converted at €1 = RM{getFxRate().toFixed(2)}). It runs through guardrails first,
         then opens a claim — the claim officer and manager see it live.
@@ -268,11 +271,11 @@ function ReportForm({ state, onSubmit }: { state: PortfolioState; onSubmit: (inc
           No active policies yet. Register an agent first so a claim has a policy to attach to.
         </div>
       )}
-      <button className="btn primary" style={{ width: '100%', justifyContent: 'center', marginTop: 12 }} disabled={!policy} onClick={submit}>
-        Submit incident → guardrails + claim
-      </button>
+      <Button style={{ width: '100%', justifyContent: 'center', marginTop: 12 }} disabled={!policy} onClick={submit}>
+        Submit incident
+      </Button>
       {done && <div className="notice lime" style={{ marginTop: 10 }}>✓ Submitted — watch the stream: guardrail verdict and claim decision appear instantly for every role.</div>}
       <div className="sub" style={{ marginTop: 8 }}>Missing evidence will refer the claim to a claim officer; you can resubmit evidence from the claim drawer.</div>
-    </div>
+    </Card>
   );
 }

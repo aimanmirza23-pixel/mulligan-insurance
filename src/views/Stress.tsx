@@ -3,6 +3,7 @@ import { monteCarlo, stressMonth } from '../domain/stress';
 import { eur, type PortfolioState } from '../domain/types';
 import { Kpi } from '../components/ui';
 import CsvLab from './CsvLab';
+import { Card } from '@/components/ui/card';
 
 interface Props { state: PortfolioState; }
 
@@ -26,9 +27,9 @@ export default function Stress({ state }: Props) {
 
   return (
     <div style={{ display: 'grid', gap: 14 }}>
-      <div className="card" style={{ display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap' }}>
+      <Card style={{ display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap' }}>
         <div style={{ flex: '1 1 320px' }}>
-          <h3>Stress test — does the insurer survive?</h3>
+          <h3>Stress Test — Does the Insurer Survive?</h3>
           <div className="sub">
             Left: one brutal month of <strong>{incidentCount} incidents</strong> pushed through the real claims engine (failures weighted by each agent's risk score).
             Right: a <strong>2,000-month Monte Carlo</strong> using each policy's expected frequency × severity. Ruin = a month where paid claims exceed earned premium + {eur(120000)} free capital.
@@ -37,7 +38,7 @@ export default function Stress({ state }: Props) {
         <div>
           <label className="flabel" style={{ marginTop: 0 }}>Incidents in the month</label>
           <input type="range" min={25} max={500} step={25} value={incidentCount} onChange={(e) => setIncidentCount(Number(e.target.value))} style={{ width: 200, accentColor: 'var(--lime)' }} />
-          <div className="mono" style={{ fontSize: 12, color: 'var(--muted)' }}>{incidentCount} incidents</div>
+          <div className="mono" style={{ fontSize: 12, color: 'var(--text-muted)' }}>{incidentCount} incidents</div>
         </div>
         <label className="check-row" style={{ minWidth: 240 }}>
           <input type="checkbox" checked={reinsurance} onChange={() => setReinsurance((r) => !r)} />
@@ -46,11 +47,11 @@ export default function Stress({ state }: Props) {
             <div className="hint">Cede 30% of premiums &amp; claims to a reinsurer. Lower ruin risk, lower margin.</div>
           </span>
         </label>
-      </div>
+      </Card>
 
       <div className="grid" style={{ gridTemplateColumns: '1fr 1fr', alignItems: 'start' }}>
-        <div className="card">
-          <h3>One bad month · {incidentCount} incidents (seeded, reproducible)</h3>
+        <Card>
+          <h3>One Bad Month · {incidentCount} Incidents (Seeded, Reproducible)</h3>
           <div className="sub" style={{ marginBottom: 12 }}>Every failure went through the same ordered rules as a live claim.</div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
             <Kpi label="Failures" value={month.failures} note={`of ${month.incidents} incidents`} tone={month.failures ? 'bad' : 'good'} />
@@ -62,10 +63,10 @@ export default function Stress({ state }: Props) {
             <div className="bar-fill" style={{ width: `${Math.min(100, (monthLR / 2) * 100)}%`, background: monthLR > 1 ? 'var(--coral)' : monthLR > 0.65 ? 'var(--amber)' : 'var(--lime)' }} />
           </div>
           <div className="sub" style={{ marginTop: 8 }}>Bar scale: 200% loss ratio. A single bad month hurts — the question is whether capital absorbs it.</div>
-        </div>
+        </Card>
 
-        <div className="card">
-          <h3>Monte Carlo · 2,000 simulated months</h3>
+        <Card>
+          <h3>Monte Carlo · 2,000 Simulated Months</h3>
           <div className="sub" style={{ marginBottom: 12 }}>Distribution of monthly loss ratios (paid ÷ earned).</div>
           <div className="histogram">
             {mc.histogram.map((h, i) => (
@@ -81,7 +82,7 @@ export default function Stress({ state }: Props) {
             <Kpi label="Ruin probability" value={`${mc.ruinProbability.toFixed(1)}%`} note={`Months where claims > earned + ${eur(120000)} free capital`} tone={ruinTone} />
             <Kpi label="Verdict" value={mc.ruinProbability < 0.5 ? 'Survives ✓' : mc.ruinProbability < 2 ? 'Tight ⚠' : 'At risk ✕'} note={reinsurance ? 'With 30% quota share protection.' : 'Try the reinsurance toggle — watch ruin fall.'} tone={ruinTone} />
           </div>
-        </div>
+        </Card>
       </div>
 
       <CsvLab state={state} />

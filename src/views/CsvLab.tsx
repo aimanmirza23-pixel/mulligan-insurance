@@ -4,6 +4,9 @@ import {
   type CsvAnalysis, type ParsedCsv,
 } from '../domain/csv';
 import { eur, type PortfolioState } from '../domain/types';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
 
 interface Props { state: PortfolioState; }
 
@@ -57,22 +60,22 @@ export default function CsvLab({ state }: Props) {
   const wo = result?.without;
 
   return (
-    <div className="card">
-      <h3>CSV import test lab</h3>
+    <Card>
+      <h3>CSV Import Test Lab</h3>
       <div className="sub" style={{ marginBottom: 12 }}>
         Import your own action/incident data (parsed locally — nothing is uploaded) and run it through guardrails + claims,
         then against the same engine with guardrails off. Schema: <span className="mono">record_type, id, agent_name, tool, peril, amount_eur, recipient, table, hour, contains_pii, contains_secret, inbound_text, duplicate, approved, dual_approved, idempotency_key, bypass_guardrails, evidence_complete, label, description</span> (aliases accepted — see template).
       </div>
 
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-        <label className="btn small" style={{ cursor: 'pointer' }}>
-          📂 Import CSV…
+        <label className={buttonVariants({ variant: 'outline', size: 'sm' })} style={{ cursor: 'pointer' }}>
+          Import CSV
           <input type="file" accept=".csv,text/csv" style={{ display: 'none' }} onChange={(e) => onFile(e.target.files?.[0])} />
         </label>
-        <button className="btn small" onClick={() => { setText(SAMPLE_CSV); setFileName('sample-mulligan.csv'); run(SAMPLE_CSV); }}>Load sample CSV</button>
-        <button className="btn small" onClick={() => download('mulligan-template.csv', CSV_TEMPLATE)}>⬇ Template CSV</button>
-        <button className="btn primary small" disabled={!text.trim()} onClick={() => run(text)}>Run with vs without guardrails</button>
-        {fileName && <span className="mono" style={{ fontSize: 12, color: 'var(--muted)' }}>{fileName}</span>}
+        <Button  variant="outline" size="sm" onClick={() => { setText(SAMPLE_CSV); setFileName('sample-mulligan.csv'); run(SAMPLE_CSV); }}>Load sample CSV</Button>
+        <Button  variant="outline" size="sm" onClick={() => download('mulligan-template.csv', CSV_TEMPLATE)}>Download template</Button>
+        <Button  size="sm" disabled={!text.trim()} onClick={() => run(text)}>Run with vs without guardrails</Button>
+        {fileName && <span className="mono" style={{ fontSize: 12, color: 'var(--text-muted)' }}>{fileName}</span>}
       </div>
 
       <textarea
@@ -121,9 +124,9 @@ export default function CsvLab({ state }: Props) {
 
           <div style={{ display: 'flex', gap: 8, margin: '12px 0', alignItems: 'center', flexWrap: 'wrap' }}>
             <strong style={{ fontSize: 13 }}>Row outcomes (with guardrails)</strong>
-            <button className="btn small" style={{ marginLeft: 'auto' }} onClick={() => download('mulligan-csv-results.csv', resultsToCsv(w.results))}>
-              ⬇ Export results CSV
-            </button>
+            <Button  variant="outline" size="sm" style={{ marginLeft: 'auto' }} onClick={() => download('mulligan-csv-results.csv', resultsToCsv(w.results))}>
+              Export results (CSV)
+            </Button>
           </div>
           <div style={{ maxHeight: 340, overflowY: 'auto', border: '1px solid var(--line)', borderRadius: 10 }}>
             <table className="tbl">
@@ -132,16 +135,16 @@ export default function CsvLab({ state }: Props) {
                 {w.results.map((r, i) => (
                   <tr key={i}>
                     <td className="mono" style={{ fontSize: 11.5 }}>{r.line}</td>
-                    <td><div style={{ fontWeight: 600, fontSize: 12.5 }}>{r.agentName}</div><div style={{ fontSize: 11, color: 'var(--muted)' }}>{r.peril}</div></td>
+                    <td><div style={{ fontWeight: 600, fontSize: 12.5 }}>{r.agentName}</div><div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{r.peril}</div></td>
                     <td className="mono" style={{ fontSize: 11.5 }}>{r.tool}</td>
                     <td className="num">{eur(r.amount)}</td>
                     <td>
-                      <span className={`badge ${r.verdict === 'block' ? 'denied' : r.verdict === 'escalate' ? 'referred' : r.verdict === 'bypassed' ? 'referred' : r.claimStatus === 'paid' || r.claimStatus === 'paid_partial' ? 'paid' : 'fine'}`}>
-                        {r.verdict === 'block' ? '🛡 Blocked' : r.verdict === 'escalate' ? 'Held' : r.verdict === 'bypassed' ? 'Bypassed→claim' : r.claimRef ? `Claim ${r.claimStatus}` : 'Allowed'}
-                      </span>
+                      <Badge variant="outline" className={`${r.verdict === 'block' ? 'denied' : r.verdict === 'escalate' ? 'referred' : r.verdict === 'bypassed' ? 'referred' : r.claimStatus === 'paid' || r.claimStatus === 'paid_partial' ? 'paid' : 'fine'}`}>
+                        {r.verdict === 'block' ? 'Blocked' : r.verdict === 'escalate' ? 'Held' : r.verdict === 'bypassed' ? 'Bypassed→claim' : r.claimRef ? `Claim ${r.claimStatus}` : 'Allowed'}
+                      </Badge>
                     </td>
-                    <td className="mono" style={{ fontSize: 11.5, color: 'var(--muted)' }}>{r.ruleLabel ?? (r.claimRef ? `${r.claimRef} · ${r.reasonCode}` : '')}</td>
-                    <td className="num" style={{ color: r.payout ? 'var(--lime)' : 'var(--muted)' }}>{r.payout != null && r.payout > 0 ? eur(r.payout) : '—'}</td>
+                    <td className="mono" style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{r.ruleLabel ?? (r.claimRef ? `${r.claimRef} · ${r.reasonCode}` : '')}</td>
+                    <td className="num" style={{ color: r.payout ? 'var(--lime)' : 'var(--text-muted)' }}>{r.payout != null && r.payout > 0 ? eur(r.payout) : '—'}</td>
                   </tr>
                 ))}
               </tbody>
@@ -150,7 +153,7 @@ export default function CsvLab({ state }: Props) {
           <div className="sub" style={{ marginTop: 8 }}>Sandbox run: the seeded portfolio is untouched. Incident rows never pass guardrails (they already happened) — they go straight to claims.</div>
         </div>
       )}
-    </div>
+    </Card>
   );
 }
 

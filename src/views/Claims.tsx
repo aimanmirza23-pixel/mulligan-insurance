@@ -1,6 +1,10 @@
 import { useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { eur, type Claim, type ClaimStatus, type PortfolioState, type Role } from '../domain/types';
 import { ClaimRow, StatusBadge } from '../components/ui';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
 
 interface Props {
   state: PortfolioState;
@@ -28,15 +32,15 @@ export default function Claims({ state, role, selected, onSelect, onHumanDecide,
 
   return (
     <div>
-      <div className="card" style={{ marginBottom: 14 }}>
-        <h3>How every claim is decided — ordered rules, recorded reasons</h3>
+      <Card style={{ marginBottom: 14 }}>
+        <h3>How Every Claim Is Decided — Ordered Rules, Recorded Reasons</h3>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 10, alignItems: 'center' }}>
           {[
             '1 Active policy', '2 Declared tool', '3 Covered peril', '4 Evidence complete',
             '5 Deductible', '6 Recurrence check', `7 Loss > ${eur(state.guardrails.fastTrackThreshold)} ⇒ auto-pay`, `8 Small clean (≤ ${eur(state.guardrails.smallClaimThreshold)}) ⇒ auto-pay`, '9 Limit cap',
           ].map((r, i, arr) => (
             <span key={r} style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-              <span className={`badge ${i === 6 ? 'paid' : ''}`}>{r}</span>
+              <Badge variant="outline" className={`${i === 6 ? 'paid' : ''}`}>{r}</Badge>
               {i < arr.length - 1 && <span style={{ color: 'var(--faint)' }}>→</span>}
             </span>
           ))}
@@ -44,11 +48,11 @@ export default function Claims({ state, role, selected, onSelect, onHumanDecide,
         <div className="sub" style={{ marginTop: 10 }}>
           Payout = loss − deductible, capped at the remaining policy limit. Anything unverifiable is referred to a human adjuster — never auto-denied silently.
         </div>
-      </div>
+      </Card>
 
-      <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
+      <Card style={{ padding: 0, overflow: 'hidden' }}>
         <div style={{ display: 'flex', gap: 8, padding: '14px 18px', flexWrap: 'wrap', alignItems: 'center' }}>
-          <h3 style={{ marginRight: 6 }}>Claims register</h3>
+          <h3 style={{ marginRight: 6 }}>Claims Register</h3>
           {(['all', 'paid', 'denied', 'referred'] as Filter[]).map((f) => (
             <button key={f} className={`chip ${filter === f ? 'on' : ''}`} onClick={() => setFilter(f)}>
               {f === 'all' ? 'All' : f[0].toUpperCase() + f.slice(1)} · {(counts as Record<string, number>)[f]}
@@ -64,14 +68,14 @@ export default function Claims({ state, role, selected, onSelect, onHumanDecide,
             <tbody>
               {list.map((c) => <ClaimRow key={c.id} claim={c} onOpen={onSelect} />)}
               {list.length === 0 && (
-                <tr><td colSpan={7} style={{ color: 'var(--muted)', padding: 18 }}>No claims in this bucket yet — play the incident feed to generate some.</td></tr>
+                <tr><td colSpan={7} style={{ color: 'var(--text-muted)', padding: 18 }}>No claims in this bucket yet — play the incident feed to generate some.</td></tr>
               )}
             </tbody>
           </table>
         </div>
-      </div>
+      </Card>
 
-      {selected && (
+      {selected && createPortal(
         <>
           <div className="drawer-scrim" onClick={() => onSelect(null)} />
           <aside className="drawer">
@@ -79,30 +83,30 @@ export default function Claims({ state, role, selected, onSelect, onHumanDecide,
               <div>
                 <div className="mono" style={{ fontSize: 12, color: 'var(--faint)', fontWeight: 700 }}>{selected.reference} · {selected.createdLabel}</div>
                 <h2 style={{ margin: '4px 0 2px', fontSize: 20 }}>{selected.agentName}</h2>
-                <div style={{ color: 'var(--muted)', fontSize: 13 }}>{selected.perilLabel} · via “{selected.toolUsed}”</div>
+                <div style={{ color: 'var(--text-muted)', fontSize: 13 }}>{selected.perilLabel} · via “{selected.toolUsed}”</div>
               </div>
-              <button className="btn small" style={{ marginLeft: 'auto' }} onClick={() => onSelect(null)}>Close ✕</button>
+              <Button  variant="outline" size="sm" style={{ marginLeft: 'auto' }} onClick={() => onSelect(null)}>Close</Button>
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10, marginTop: 16 }}>
-              <div className="card" style={{ padding: 12 }}>
+              <Card style={{ padding: 12 }}>
                 <div className="kpi-label">Verified loss</div>
                 <div className="mono" style={{ fontSize: 19, fontWeight: 800, marginTop: 4 }}>{eur(selected.loss)}</div>
-              </div>
-              <div className="card" style={{ padding: 12 }}>
+              </Card>
+              <Card style={{ padding: 12 }}>
                 <div className="kpi-label">Deductible</div>
                 <div className="mono" style={{ fontSize: 19, fontWeight: 800, marginTop: 4 }}>−{eur(selected.deductible)}</div>
-              </div>
-              <div className="card" style={{ padding: 12, borderColor: selected.payout ? 'rgba(184,230,46,0.5)' : undefined }}>
+              </Card>
+              <Card style={{ padding: 12, borderColor: selected.payout ? 'rgba(184,230,46,0.5)' : undefined }}>
                 <div className="kpi-label">Payout</div>
-                <div className="mono" style={{ fontSize: 19, fontWeight: 800, marginTop: 4, color: selected.payout ? 'var(--lime)' : 'var(--muted)' }}>{eur(selected.payout)}</div>
-              </div>
+                <div className="mono" style={{ fontSize: 19, fontWeight: 800, marginTop: 4, color: selected.payout ? 'var(--lime)' : 'var(--text-muted)' }}>{eur(selected.payout)}</div>
+              </Card>
             </div>
 
             <div style={{ marginTop: 14, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
               <StatusBadge status={selected.status} />
-              <span className="badge">{selected.decisionKind === 'fast-track' ? '⚡ Fast-track auto-pay' : selected.decisionKind === 'human' ? '👤 Human adjuster' : selected.decisionKind === 'denied' ? 'Auto-denied' : 'Automatic'}</span>
-              <span className="mono" style={{ fontSize: 11.5, color: 'var(--muted)' }}>{selected.reasonCode}</span>
+              <Badge variant="outline">{selected.decisionKind === 'fast-track' ? 'Fast-track auto-pay' : selected.decisionKind === 'human' ? 'Human adjuster' : selected.decisionKind === 'denied' ? 'Auto-denied' : 'Automatic'}</Badge>
+              <span className="mono" style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{selected.reasonCode}</span>
             </div>
 
             <div className={`notice ${selected.payout ? 'lime' : selected.status === 'referred' ? 'amber' : 'coral'}`} style={{ marginTop: 14 }}>
@@ -110,25 +114,25 @@ export default function Claims({ state, role, selected, onSelect, onHumanDecide,
             </div>
 
             {selected.status === 'referred' && role === 'claimant' && (
-              <div className="card" style={{ marginTop: 14, borderColor: 'rgba(255,180,84,0.5)' }}>
-                <h3>Your move — submit evidence</h3>
+              <Card style={{ marginTop: 14, borderColor: 'rgba(255,180,84,0.5)' }}>
+                <h3>Your Move — Submit Evidence</h3>
                 <div className="sub" style={{ marginBottom: 12 }}>This claim was referred because evidence is incomplete. Submit the full evidence pack and the engine re-decides instantly (claim officers see the update live). You cannot approve your own claim.</div>
-                <button className="btn primary" onClick={() => onResubmitEvidence(selected.id)}>⬆ Submit complete evidence &amp; re-decide</button>
-              </div>
+                <Button onClick={() => onResubmitEvidence(selected.id)}>Submit evidence &amp; re-decide</Button>
+              </Card>
             )}
             {selected.status === 'referred' && role !== 'claimant' && (
-              <div className="card" style={{ marginTop: 14, borderColor: 'rgba(255,180,84,0.5)' }}>
-                <h3>Adjuster action required</h3>
+              <Card style={{ marginTop: 14, borderColor: 'rgba(255,180,84,0.5)' }}>
+                <h3>Adjuster Action Required</h3>
                 <div className="sub" style={{ marginBottom: 12 }}>A human must verify this one. Approve pays loss − deductible (capped at the remaining limit); deny closes it at zero. Both are written to the trace. (Claimants can also resubmit evidence, which re-decides automatically.)</div>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                  <button className="btn primary" onClick={() => onHumanDecide(selected.id, true)}>✓ Approve &amp; pay</button>
-                  <button className="btn danger" onClick={() => onHumanDecide(selected.id, false)}>✕ Deny claim</button>
-                  <button className="btn" onClick={() => onResubmitEvidence(selected.id)}>Request/accept evidence resubmission</button>
+                  <Button onClick={() => onHumanDecide(selected.id, true)}>Approve &amp; pay</Button>
+                  <Button  variant="destructive" onClick={() => onHumanDecide(selected.id, false)}>Deny claim</Button>
+                  <Button  variant="outline" onClick={() => onResubmitEvidence(selected.id)}>Request evidence</Button>
                 </div>
-              </div>
+              </Card>
             )}
 
-            <h3 style={{ margin: '20px 0 10px' }}>Decision trace</h3>
+            <h3 style={{ margin: '20px 0 10px' }}>Decision Trace</h3>
             <div>
               {selected.trace.map((s, i) => (
                 <div key={i}>
@@ -141,7 +145,7 @@ export default function Claims({ state, role, selected, onSelect, onHumanDecide,
                     </div>
                     <div>
                       <div style={{ fontSize: 13, fontWeight: 700 }}>{s.rule}</div>
-                      <div style={{ fontSize: 12.5, color: 'var(--muted)', lineHeight: 1.5 }}>{s.detail}</div>
+                      <div style={{ fontSize: 12.5, color: 'var(--text-muted)', lineHeight: 1.5 }}>{s.detail}</div>
                     </div>
                   </div>
                   {i < selected.trace.length - 1 && <div className="trace-line" />}
@@ -149,19 +153,19 @@ export default function Claims({ state, role, selected, onSelect, onHumanDecide,
               ))}
             </div>
 
-            <h3 style={{ margin: '20px 0 10px' }}>Evidence checklist</h3>
+            <h3 style={{ margin: '20px 0 10px' }}>Evidence Checklist</h3>
             <div style={{ display: 'grid', gap: 7 }}>
               {selected.evidence.map((e, i) => (
                 <div key={i} style={{ display: 'flex', gap: 9, alignItems: 'center', fontSize: 13 }}>
                   <span style={{ color: e.present ? 'var(--lime)' : 'var(--coral)', fontWeight: 800 }}>{e.present ? '✓' : '✕'}</span>
-                  <span style={{ color: e.present ? 'var(--text)' : 'var(--muted)' }}>{e.label}</span>
-                  {!e.present && <span className="badge denied">missing</span>}
+                  <span style={{ color: e.present ? 'var(--text)' : 'var(--text-muted)' }}>{e.label}</span>
+                  {!e.present && <Badge variant="outline" className="denied">missing</Badge>}
                 </div>
               ))}
             </div>
 
-            <button
-              className="btn small"
+            <Button
+               variant="outline" size="sm"
               style={{ marginTop: 20 }}
               onClick={() => {
                 const blob = new Blob([JSON.stringify(selected, null, 2)], { type: 'application/json' });
@@ -171,11 +175,12 @@ export default function Claims({ state, role, selected, onSelect, onHumanDecide,
                 URL.revokeObjectURL(url);
               }}
             >
-              ⬇ Export claim JSON (audit pack)
-            </button>
+              Export audit pack (JSON)
+            </Button>
             <div className="sub" style={{ marginTop: 10 }}>Every payout above carries this trace — the “why” is part of the product, not an afterthought.</div>
           </aside>
-        </>
+        </>,
+        document.body
       )}
     </div>
   );

@@ -257,15 +257,22 @@ describe('MYR conversion & role workflow primitives', () => {
   });
 });
 
-describe('live (production) start', () => {
-  it('starts with a genuinely empty book, not demo data', () => {
+describe('demo book', () => {
+  it('starts from the seeded demo portfolio', () => {
+    const s = buildSeedState();
+    expect(s.policies.length).toBe(4);
+    expect(s.claims.length).toBeGreaterThan(0);
+    expect(s.incidents.length).toBeGreaterThan(0);
+    expect(s.pricing.fxRateToMyr).toBe(DEFAULT_PRICING.fxRateToMyr);
+  });
+
+  it('can still build a clean empty book (used by the empty-state screen)', () => {
     const s = buildEmptyState();
     expect(s.policies).toHaveLength(0);
     expect(s.claims).toHaveLength(0);
     expect(s.incidents).toHaveLength(0);
     expect(s.guardrailEvents).toHaveLength(0);
     expect(s.policySeq).toBe(0);
-    expect(s.pricing.fxRateToMyr).toBe(DEFAULT_PRICING.fxRateToMyr);
   });
 });
 

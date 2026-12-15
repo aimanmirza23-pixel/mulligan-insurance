@@ -77,7 +77,7 @@ flowchart LR
 | `domain/extract.ts` | Deterministic stand-in for an LLM risk extractor; injection quarantine | `extractFromDescription` |
 | `domain/stress.ts` | 100-incident month through the claims engine; 2,000-run Monte Carlo | `stressMonth`, `monteCarlo` |
 | `App.tsx` (roles) | Role switcher + per-role nav/actions; pending-approval queue (`Policy.status: 'pending'`), evidence resubmission re-decision, cross-tab `storage` sync, FX application | `ROLE_VIEWS`, `resubmitEvidence`, `approvePolicy` |
-| `domain/seed.ts` | `buildEmptyState()` for the live/empty book; `buildSeedState()` kept only as a test fixture (4 policies, 15 actions, 11 claims) | `buildEmptyState`, `buildSeedState` |
+| `domain/seed.ts` | `buildSeedState()` — the demo book (4 policies, 15 actions, 11 claims); `buildEmptyState()` — optional clean start | `buildSeedState`, `buildEmptyState` |
 | `lib/metrics.ts` | Portfolio aggregation (per-type GWP/earned/paid/loss ratio, totals) | `perType`, `totals`, `earnedFor` |
 | `views/*` | One screen per job (Dashboard, Register, Feed, Claims, Agents, Stress, Rates) | — |
 | `App.tsx` | Composition root: holds `PortfolioState`, routes views, persists, applies filings, feeds incidents into claims | — |
@@ -286,15 +286,16 @@ scoped per tool, plus the system deny-by-default tool allowlist.
 ## Persistence & deployment
 
 State is a single serialisable `PortfolioState` in `localStorage` (key
-`mulligan-v3`), saved on every change. The app starts from a genuinely empty
-book — `buildEmptyState()` is both the initial state and what **Reset book**
-clears back to; `buildSeedState()` is a test fixture only. The production build
+`mulligan-v4`), saved on every change. The app starts from the seeded demo book
+(`buildSeedState()`: 4 policies, 15 tracked actions, 11 claims) and **Reset demo**
+restores exactly that; `buildEmptyState()` remains available for a clean start but
+is not the default. The production build
 (`npm run build`) emits static assets with a relative base path, published to
 GitHub Pages (`gh-pages` branch) — no server required.
 
 ## Testing
 
-`src/domain/engine.test.ts` (Vitest, 27 tests) covers: empty-book start, bounded scores/premiums,
+`src/domain/engine.test.ts` (Vitest, 28 tests) covers: demo-book start, bounded scores/premiums,
 pricing monotonicity in exposure, risk-coach deltas, target-LR repricing,
 clamp behaviour of invalid filings, underwriting guardrail decline/refer rules,
 custom claim thresholds, seed-book integrity, every claims-engine branch

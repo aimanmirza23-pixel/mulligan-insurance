@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { buildEmptyState } from './domain/seed';
+import { buildSeedState } from './domain/seed';
 import { decideClaim, humanDecide } from './domain/claims';
 import { quote } from './domain/underwriting';
 import { eur, setFxRate, ROLE_LABELS, type AgentApplication, type Claim, type GuardrailsConfig, type Incident, type Policy, type PortfolioState, type PricingConfig, type Role } from './domain/types';
@@ -39,7 +39,7 @@ const ROLE_ICONS: Record<Role, React.ComponentType> = {
 
 type View = 'dashboard' | 'register' | 'feed' | 'claims' | 'agents' | 'stress' | 'rates' | 'safety';
 
-const STORAGE_KEY = 'mulligan-v3';
+const STORAGE_KEY = 'mulligan-v4';
 
 const VIEW_META: Record<View, { title: string; blurb: string }> = {
   dashboard: { title: 'Underwriting dashboard', blurb: 'Premiums, claims paid and loss ratio per agent type — the quarter at a glance.' },
@@ -72,8 +72,8 @@ function loadInitial(): PortfolioState {
         return parsed;
       }
     }
-  } catch { /* fall through to a fresh book */ }
-  return buildEmptyState();
+  } catch { /* fall through to the demo book */ }
+  return buildSeedState();
 }
 
 const ROLE_VIEWS: Record<Role, View[]> = {
@@ -282,9 +282,8 @@ export default function App() {
     setState((s) => ({ ...s, pricing, guardrails }));
   };
 
-  const resetBook = () => {
-    if (!window.confirm('Clear the entire book? Policies, claims, incidents and guardrail history will be removed.')) return;
-    setState(buildEmptyState());
+  const resetDemo = () => {
+    setState(buildSeedState());
     setSelectedClaimId(null);
     setView('dashboard');
   };
@@ -361,7 +360,7 @@ export default function App() {
             </div>
             <span className="live-pill"><span className="pulse" /> GWP {eur(t.gwp)} · LR {(t.lossRatio * 100).toFixed(0)}% · €1 = RM{state.pricing.fxRateToMyr.toFixed(2)}</span>
             <span className="badge mono" title="Last state update (all roles share this live state)">{ROLE_LABELS[role]}{updatedAt ? ` · updated ${updatedAt}` : ''}</span>
-            <button className="btn small" onClick={resetBook} title="Clear all policies, claims and incidents to start a fresh book"><IconReset /> Reset book</button>
+            <button className="btn small" onClick={resetDemo} title="Restore the seeded demo portfolio"><IconReset /> Reset demo</button>
           </div>
         </div>
 

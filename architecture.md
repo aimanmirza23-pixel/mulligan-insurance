@@ -295,6 +295,7 @@ GitHub Pages (`gh-pages` branch) — no server required.
 
 ## Testing
 
+`src/domain/regressions.test.ts` (Vitest, 15 tests) pins previously fixed bugs.
 `src/domain/engine.test.ts` (Vitest, 28 tests) covers: demo-book start, bounded scores/premiums,
 pricing monotonicity in exposure, risk-coach deltas, target-LR repricing,
 clamp behaviour of invalid filings, underwriting guardrail decline/refer rules,

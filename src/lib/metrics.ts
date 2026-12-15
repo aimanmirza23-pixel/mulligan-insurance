@@ -1,5 +1,9 @@
 import { AGENT_TYPE_LABELS, type AgentType, type PortfolioState } from '../domain/types';
 
+/** Cover that a manager has not approved yet earns nothing. */
+const earnedOn = (p: PortfolioState['policies'][number]) =>
+  p.status === 'pending' ? 0 : earnedFor(p.quote.premiumAnnual, p.inceptionDaysAgo);
+
 export const earnedFor = (annualPremium: number, daysAgo: number) =>
   (annualPremium * Math.min(daysAgo, 90)) / 365;
 
@@ -25,7 +29,7 @@ export function perType(state: PortfolioState): TypeRow[] {
       const policies = state.policies.filter((p) => p.application.agentType === type);
       const ids = new Set(policies.map((p) => p.id));
       const gwp = policies.filter((p) => p.status === 'active').reduce((s, p) => s + p.quote.premiumAnnual, 0);
-      const earned = policies.reduce((s, p) => s + earnedFor(p.quote.premiumAnnual, p.inceptionDaysAgo), 0);
+      const earned = policies.reduce((s, p) => s + earnedOn(p), 0);
       const typeClaims = state.claims.filter((c) => c.policyId && ids.has(c.policyId));
       const paid = typeClaims.reduce((s, c) => s + c.payout, 0);
       const typeIncidents = state.incidents.filter((i) => i.policyId && ids.has(i.policyId));
@@ -65,7 +69,7 @@ export interface Totals {
 
 export function totals(state: PortfolioState): Totals {
   const gwp = state.policies.filter((p) => p.status === 'active').reduce((s, p) => s + p.quote.premiumAnnual, 0);
-  const earned = state.policies.reduce((s, p) => s + earnedFor(p.quote.premiumAnnual, p.inceptionDaysAgo), 0);
+  const earned = state.policies.reduce((s, p) => s + earnedOn(p), 0);
   const paid = state.claims.reduce((s, c) => s + c.payout, 0);
   return {
     gwp, earned, paid,

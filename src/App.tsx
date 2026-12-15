@@ -83,11 +83,13 @@ const ROLE_VIEWS: Record<Role, View[]> = {
   officer: ['dashboard', 'feed', 'claims', 'agents', 'stress'],
   manager: ['dashboard', 'register', 'feed', 'claims', 'agents', 'stress', 'rates', 'safety'],
 };
+const EVIDENCE_REQUESTED = 'Evidence requested';
 const ROLE_KEY = 'mulligan-role';
 
 export default function App() {
   const [state, setState] = useState<PortfolioState>(loadInitial);
   const [requestedView, setView] = useState<View>('dashboard');
+  const [safetyPolicyId, setSafetyPolicyId] = useState<string | null>(null);
   const [selectedClaimId, setSelectedClaimId] = useState<string | null>(null);
   const [role, setRole] = useState<Role>(() => {
     const r = localStorage.getItem(ROLE_KEY);
@@ -212,10 +214,11 @@ export default function App() {
       const inc = ev.incident;
       const events = (s.guardrailEvents ?? []).map((e) => (e.id === eventId ? { ...e, status: release ? ('released' as const) : ('blocked' as const), preventedAmount: release ? 0 : e.amount } : e));
       const finalOutcome: Incident['outcome'] = release ? (inc.loss > 0 ? 'failure' : 'fine') : 'blocked';
-      let incidents = s.incidents.map((i) => (i.id === inc.id ? { ...i, outcome: finalOutcome } : i));
+      let incidents = s.incidents.map((i) => (i.id === inc.id ? { ...i, outcome: finalOutcome, description: `${i.description} ${release ? 'Released by a human — the action executed.' : 'Blocked by a human — nothing executed.'}` } : i));
       let claims = [...s.claims];
       let claimSeq = s.claimSeq;
-      if (release && inc.outcome === 'failure') {
+      // The held copy carries outcome 'escalated', so the claim must key off what the release resolved to.
+      if (finalOutcome === 'failure') {
         const policy = s.policies.find((p) => p.id === inc.policyId) ?? null;
         const priors = claims.filter((c) => c.policyId === inc.policyId);
         claimSeq += 1;
@@ -268,6 +271,17 @@ export default function App() {
       const updated: Claim = { ...fresh, id: claim.id, reference: claim.reference };
       return { ...s, incidents, claims: s.claims.map((c) => (c.id === claimId ? updated : c)), claimSeq: s.claimSeq + 1 };
     });
+  };
+
+  /** Officer/manager asks the policyholder for the missing evidence — recorded once in the claim trace. */
+  const requestEvidence = (claimId: string) => {
+    if (role === 'claimant') return;
+    setState((s) => ({
+      ...s,
+      claims: s.claims.map((c) => (c.id === claimId && c.status === 'referred' && !c.trace.some((t) => t.rule === EVIDENCE_REQUESTED)
+        ? { ...c, trace: [...c.trace, { rule: EVIDENCE_REQUESTED, outcome: 'info' as const, detail: `${ROLE_LABELS[role]} asked the policyholder to submit: ${c.evidence.filter((e) => !e.present).map((e) => e.label).join(', ')}.` }] }
+        : c)),
+    }));
   };
 
   const approvePolicy = (policyId: string) => {
@@ -387,12 +401,13 @@ export default function App() {
             onSelect={(c) => setSelectedClaimId(c?.id ?? null)}
             onHumanDecide={handleHumanDecide}
             onResubmitEvidence={resubmitEvidence}
+            onRequestEvidence={requestEvidence}
           />
         )}
-        {view === 'agents' && <Agents state={state} role={role} onToggleSuspend={toggleSuspend} onOpenSafety={() => setView('safety')} onApprovePolicy={approvePolicy} onRejectPolicy={rejectPolicy} />}
+        {view === 'agents' && <Agents state={state} role={role} onToggleSuspend={toggleSuspend} onOpenSafety={(id) => { setSafetyPolicyId(id); setView('safety'); }} onApprovePolicy={approvePolicy} onRejectPolicy={rejectPolicy} />}
         {view === 'stress' && <Stress state={state} />}
         {view === 'rates' && <Rates state={state} onApply={applyFiling} />}
-        {view === 'safety' && <SafetyStudio state={state} role={role} onSave={updatePolicyGuardrails} />}
+        {view === 'safety' && <SafetyStudio state={state} role={role} initialPolicyId={safetyPolicyId} onSave={updatePolicyGuardrails} />}
         </div>
 
         <div className="sub" style={{ marginTop: 26, fontSize: 11.5, color: 'var(--faint)', lineHeight: 1.6 }}>

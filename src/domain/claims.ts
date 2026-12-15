@@ -140,6 +140,7 @@ export function decideClaim(
 
 /** Human adjuster decision on a referred claim. */
 export function humanDecide(claim: Claim, policy: Policy | null, priorClaims: Claim[], approve: boolean): Claim {
+  if (claim.status !== 'referred') return claim; // already decided — never re-open or double-pay
   const trace: TraceStep[] = [...claim.trace];
   if (!approve) {
     trace.push({ rule: 'Human adjuster', outcome: 'fail', detail: 'Adjuster reviewed the evidence and declined the claim.' });
@@ -148,6 +149,15 @@ export function humanDecide(claim: Claim, policy: Policy | null, priorClaims: Cl
   const remaining = policy ? Math.max(0, policy.application.limit - priorClaims.reduce((s, c) => s + c.payout, 0)) : 0;
   const raw = Math.max(0, claim.loss - claim.deductible);
   const payout = Math.min(raw, remaining);
+  // Approval cannot create cover: nothing above the deductible, or no limit left, pays nothing.
+  if (payout <= 0) {
+    const belowDeductible = raw <= 0;
+    const reasonText = belowDeductible
+      ? `Verified by a human adjuster, but the loss is within the ${eur(claim.deductible)} deductible retained by the insured. Nothing to pay.`
+      : 'Verified by a human adjuster, but the policy aggregate limit is exhausted. No cover remains this period.';
+    trace.push({ rule: 'Human adjuster', outcome: 'fail', detail: reasonText });
+    return { ...claim, status: 'denied', payout: 0, decisionKind: 'human', reasonCode: belowDeductible ? 'BELOW_DEDUCTIBLE' : 'LIMIT_EXHAUSTED', reasonText, trace };
+  }
   trace.push({ rule: 'Human adjuster', outcome: 'pass', detail: `Adjuster verified the loss and approved ${eur(payout)}.` });
   return {
     ...claim,

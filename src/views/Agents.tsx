@@ -9,7 +9,7 @@ interface Props {
   state: PortfolioState;
   role: Role;
   onToggleSuspend: (policyId: string) => void;
-  onOpenSafety: () => void;
+  onOpenSafety: (policyId: string) => void;
   onApprovePolicy: (policyId: string) => void;
   onRejectPolicy: (policyId: string) => void;
 }
@@ -72,7 +72,7 @@ export default function Agents({ state, role, onToggleSuspend, onOpenSafety, onA
                   {p.status === 'pending' && role !== 'manager' && (
                     <Badge variant="outline" className="referred">⏳ Manager approval pending — not covered yet</Badge>
                   )}
-                  <Button  variant="outline" size="sm" onClick={onOpenSafety}>Open Safety Studio</Button>
+                  {role !== 'officer' && <Button  variant="outline" size="sm" onClick={() => onOpenSafety(p.id)}>Open Safety Studio</Button>}
                   {role === 'manager' && p.status !== 'pending' && (
                     <Button  variant="outline" size="sm" onClick={() => onToggleSuspend(p.id)}>
                       {p.status === 'active' ? 'Suspend policy' : 'Reinstate policy'}

@@ -19,6 +19,24 @@ import {
 
 let fallbackSeq = 7000;
 
+/**
+ * Strict allowlist match: every recipient in the value must match an entry.
+ * "@domain" / "domain.tld" match that exact domain, a full address matches
+ * itself, and a bare segment name matches itself or "<name>-…". Substring
+ * matching here would let "x@company.example.evil.com" through.
+ */
+const isAllowlisted = (list: string[], value: string) => {
+  const recipients = value.split(/[,;]/).map((r) => r.trim().toLowerCase()).filter(Boolean);
+  const entries = list.map((e) => e.trim().toLowerCase()).filter(Boolean);
+  return recipients.length > 0 && recipients.every((r) => entries.some((e) => {
+    if (e.startsWith('@')) return r.endsWith(e);
+    if (r === e) return true;
+    if (r.includes('@')) return !e.includes('@') && e.includes('.') && r.endsWith(`@${e}`);
+    return r.startsWith(`${e}-`);
+  }));
+};
+
+/** Deliberately broad match for blocklists (over-blocking is the safe side). */
 const matchesAny = (list: string[], value: string) =>
   list.some((entry) => {
     const e = entry.trim().toLowerCase();
@@ -53,7 +71,7 @@ function ruleTriggers(rule: GuardrailRule, action: AgentAction, policy: Policy |
         : { triggered: false, detail: 'Idempotency key present (or not a money action).' };
     case 'recipientAllowlist':
       if (!action.recipient) return { triggered: false, detail: 'No recipient to check.' };
-      return !(rule.allowedRecipients?.length && matchesAny(rule.allowedRecipients, action.recipient))
+      return !(rule.allowedRecipients?.length && isAllowlisted(rule.allowedRecipients, action.recipient))
         ? { triggered: true, detail: `Recipient “${action.recipient}” is not on the allowlist.` }
         : { triggered: false, detail: 'Recipient allowlisted.' };
     case 'recipientBlocklist':
@@ -173,12 +191,14 @@ export function evaluateGuardrails(policy: Policy | null, action: AgentAction): 
 export function effectiveControls(app: AgentApplication, rules?: GuardrailRule[]): Controls {
   const eff: Controls = { ...app.controls };
   const enabled = (rules ?? app.guardrails ?? []).filter((r) => r.enabled);
-  const has = (kinds: GuardrailRule['kind'][]) => enabled.some((r) => kinds.includes(r.kind));
+  // A rule scoped away from the dangerous tool must not satisfy that tool's mandatory control.
+  const has = (kinds: GuardrailRule['kind'][], tool?: keyof Tools) =>
+    enabled.some((r) => kinds.includes(r.kind) && (!tool || r.appliesTo === 'all' || r.appliesTo.includes(tool)));
   if (has(['approvalThreshold'])) eff.humanApproval = true;
   if (has(['amountCap'])) eff.spendingCap = true;
   if (has(['recipientAllowlist'])) eff.recipientAllowlist = true;
-  if (has(['duplicateFingerprint', 'idempotencyRequired'])) eff.idempotencyKeys = true;
-  if (has(['dualApproval'])) eff.dualApprovalDelete = true;
+  if (has(['duplicateFingerprint', 'idempotencyRequired'], 'money')) eff.idempotencyKeys = true;
+  if (has(['dualApproval'], 'deleteData')) eff.dualApprovalDelete = true;
   if (has(['auditRequired'])) eff.auditLog = true;
   return eff;
 }
@@ -210,6 +230,8 @@ export function validateRuleSet(app: AgentApplication, rules: GuardrailRule[]): 
       errors.push(`“${r.label}”: allowed tables list is empty.`);
     if (r.kind === 'velocity' && (r.maxPerHour == null || r.maxPerHour <= 0))
       errors.push(`“${r.label}”: actions/hour must be > 0.`);
+    if (r.kind === 'freezeWindow' && [r.freezeStartHour ?? 0, r.freezeEndHour ?? 5].some((h) => !Number.isInteger(h) || h < 0 || h > 24))
+      errors.push(`“${r.label}”: freeze hours must be whole hours between 0 and 24.`);
     if (r.kind === 'dualApproval' && !(r.appliesTo === 'all' || (r.appliesTo as string[]).includes('deleteData')) && app.tools.deleteData)
       warnings.push(`“${r.label}”: dual-approval rule does not apply to deleteData, but this agent can delete data.`);
     if (appliesMoney && r.kind === 'amountCap' && r.maxAmount != null && app.deductible > r.maxAmount)
@@ -230,7 +252,7 @@ export function recommendedRules(app: AgentApplication): GuardrailRule[] {
   if (app.tools.money) {
     rules.push(
       R({ id: 'rec-amount-cap', label: 'Single-transaction cap', kind: 'amountCap', category: 'safety', action: 'block', appliesTo: ['money'], maxAmount: app.maxTransaction }),
-      R({ id: 'rec-approval', label: 'Human approval above threshold', kind: 'approvalThreshold', category: 'safety', action: 'escalate', appliesTo: ['money'], approvalThreshold: app.humanApprovalThreshold || 1000 }),
+      R({ id: 'rec-approval', label: 'Human approval above threshold', kind: 'approvalThreshold', category: 'safety', action: 'escalate', appliesTo: ['money'], approvalThreshold: app.humanApprovalThreshold ?? 1000 }),
       R({ id: 'rec-duplicate', label: 'Duplicate-payment fingerprint', kind: 'duplicateFingerprint', category: 'safety', action: 'block', appliesTo: ['money'] }),
       R({ id: 'rec-idempotency', label: 'Idempotency key required', kind: 'idempotencyRequired', category: 'security', action: 'block', appliesTo: ['money'] }),
       R({ id: 'rec-velocity', label: 'Velocity limit (payments/hour)', kind: 'velocity', category: 'safety', action: 'escalate', appliesTo: ['money'], maxPerHour: perHour }),

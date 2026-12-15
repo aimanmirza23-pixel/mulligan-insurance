@@ -1,4 +1,4 @@
-import type { AgentAction, EvidenceItem, Incident, Policy } from './types';
+import type { AgentAction, EvidenceItem, Incident, Policy, Tools } from './types';
 
 /** Map a feed incident onto the runtime action guardrails evaluate before execution. */
 export function incidentToAction(inc: Incident): AgentAction {
@@ -105,7 +105,7 @@ export function demoQueue(policies: Policy[]): Incident[] {
     mk({
       id: 'demo-7', policyId: refunds?.id ?? null, agentName: refunds?.application.name ?? 'Refund Agent',
       agentType: 'refunds', peril: 'correct-refund', perilLabel: 'Refund matched to order',
-      toolUsed: 'money', outcome: 'fine', loss: 0, causeKey: 'clean-action',
+      toolUsed: 'money', outcome: 'fine', loss: 0, causeKey: 'clean-action', amount: 64, idempotencyKey: 'idem-9022', approvedByHuman: true,
       description: 'Refund issued to the paying customer, matched to order #9022. No incident.',
     }),
   ];
@@ -140,6 +140,9 @@ const CLEANS: Array<{ peril: string; perilLabel: string; tool: Incident['toolUse
   { peril: 'correct-action', perilLabel: 'Action completed correctly', tool: 'crmAccess', description: 'Customer query answered from approved knowledge base. No loss.' },
 ];
 
+/** Used only for agents whose declared tools match no template above (e.g. code execution only). */
+const CODE_FAILURE: FailureTemplate = { peril: 'agent-error', perilLabel: 'Faulty script execution', tool: 'codeExec', causeKey: 'faulty-script', lossRange: [800, 9000], description: 'A script ran with the wrong parameters and corrupted its output. Rerun and correction costs incurred.' };
+
 /** Generate one random incident for an active policy (or uninsured for demo variety in stress tests). */
 export function randomIncident(policy: Policy, rng: () => number, seq: number, source: Incident['source'] = 'live'): Incident {
   const failureChance = 0.2 + policy.quote.riskScore / 350; // most actions fine; riskier agents fail more often
@@ -150,14 +153,18 @@ export function randomIncident(policy: Policy, rng: () => number, seq: number, s
     : f.tool === 'crmAccess' ? tools.crmAccess || tools.email
     : tools[f.tool as keyof typeof tools],
   );
-  const pool = usable.length ? usable : FAILURES.slice(0, 3);
+  const pool = usable.length ? usable : [CODE_FAILURE];
 
   if (!isFailure) {
-    const c = CLEANS[Math.floor(rng() * CLEANS.length)];
-    const tool = (c.tool === 'money' && !tools.money) ? 'email' : c.tool;
+    // A clean action only uses tools the agent declared and carries its controls — otherwise guardrails would block it.
+    const declared = CLEANS.filter((x) => tools[x.tool as keyof Tools]);
+    const anyTool = (Object.keys(tools) as Array<keyof Tools>).find((k) => tools[k]) ?? 'none';
+    const cleans: typeof CLEANS = declared.length ? declared : [{ ...CLEANS[0], tool: anyTool }];
+    const c = cleans[Math.floor(rng() * cleans.length)];
     return {
       id: `inc-${source}-${seq}`, policyId: policy.id, agentName: policy.application.name,
-      agentType: policy.application.agentType, peril: c.peril, perilLabel: c.perilLabel, toolUsed: tool,
+      agentType: policy.application.agentType, peril: c.peril, perilLabel: c.perilLabel, toolUsed: c.tool,
+      approvedByHuman: true, dualApproved: true, idempotencyKey: c.tool === 'money' ? `idem-${source}-${seq}` : undefined,
       loss: 0, outcome: 'fine', description: c.description, causeKey: 'clean-action',
       evidence: FULL_EVIDENCE(), occurredLabel: 'just now', source,
     };

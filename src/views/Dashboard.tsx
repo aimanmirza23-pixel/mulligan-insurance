@@ -192,8 +192,8 @@ export default function Dashboard({ state, role, onOpenClaim, go }: Props) {
             </div>
             <div style={{ display: 'flex', gap: 8, marginTop: 14, flexWrap: 'wrap' }}>
               <Button  size="sm" onClick={() => go('feed')}>Play incident feed</Button>
-              <Button  variant="outline" size="sm" onClick={() => go('register')}>Register an agent</Button>
-              <Button  variant="outline" size="sm" onClick={() => go('stress')}>Run stress test</Button>
+              {role !== 'officer' && <Button  variant="outline" size="sm" onClick={() => go('register')}>Register an agent</Button>}
+              {role !== 'claimant' && <Button  variant="outline" size="sm" onClick={() => go('stress')}>Run stress test</Button>}
             </div>
           </Card>
 

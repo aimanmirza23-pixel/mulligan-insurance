@@ -10,11 +10,15 @@ import { Badge } from '@/components/ui/badge';
 
 interface Props { state: PortfolioState; }
 
+/** Rendering every row of a 50,000-row import would freeze the tab; the export has them all. */
+const MAX_SHOWN = 500;
+
 interface RunBoth { parsed: ParsedCsv; withG: CsvAnalysis; without: CsvAnalysis }
 
 export default function CsvLab({ state }: Props) {
   const [text, setText] = useState('');
   const [result, setResult] = useState<RunBoth | null>(null);
+  const [problem, setProblem] = useState<ParsedCsv | null>(null);
   const [fileName, setFileName] = useState<string | null>(null);
 
   const earnedMonth = useMemo(
@@ -24,7 +28,8 @@ export default function CsvLab({ state }: Props) {
 
   const run = (source: string) => {
     const parsed = parseCsv(source);
-    if (parsed.fatal || !parsed.rows.length) { setResult(null); return parsed; }
+    if (parsed.fatal || !parsed.rows.length) { setResult(null); setProblem(parsed); return; }
+    setProblem(null);
     const base = {
       policies: state.policies,
       fastTrackThreshold: state.guardrails.fastTrackThreshold,
@@ -36,7 +41,6 @@ export default function CsvLab({ state }: Props) {
       withG: runCsv(parsed.rows, base.policies, { ...base, withGuardrails: true }),
       without: runCsv(parsed.rows, base.policies, { ...base, withGuardrails: false }),
     });
-    return parsed;
   };
 
   const download = (name: string, content: string) => {
@@ -70,7 +74,7 @@ export default function CsvLab({ state }: Props) {
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
         <label className={buttonVariants({ variant: 'outline', size: 'sm' })} style={{ cursor: 'pointer' }}>
           Import CSV
-          <input type="file" accept=".csv,text/csv" style={{ display: 'none' }} onChange={(e) => onFile(e.target.files?.[0])} />
+          <input type="file" accept=".csv,text/csv" style={{ display: 'none' }} onChange={(e) => { void onFile(e.target.files?.[0]); e.target.value = ''; /* allow re-importing the same file */ }} />
         </label>
         <Button  variant="outline" size="sm" onClick={() => { setText(SAMPLE_CSV); setFileName('sample-mulligan.csv'); run(SAMPLE_CSV); }}>Load sample CSV</Button>
         <Button  variant="outline" size="sm" onClick={() => download('mulligan-template.csv', CSV_TEMPLATE)}>Download template</Button>
@@ -80,11 +84,20 @@ export default function CsvLab({ state }: Props) {
 
       <textarea
         rows={5} value={text} placeholder="…or paste CSV here (header row + data rows). Limits: 5 MB, 50,000 rows."
-        onChange={(e) => setText(e.target.value)} style={{ marginTop: 12 }} className="mono"
+        onChange={(e) => { setText(e.target.value); setProblem(null); }} style={{ marginTop: 12 }} className="mono"
       />
 
-      {text.trim() && !result && <div className="sub" style={{ marginTop: 8 }}>Press “Run with vs without guardrails”.</div>}
-      {result?.parsed.fatal && <div className="notice coral" style={{ marginTop: 12 }}>✕ {result.parsed.fatal}</div>}
+      {text.trim() && !result && !problem && <div className="sub" style={{ marginTop: 8 }}>Press “Run with vs without guardrails”.</div>}
+      {problem && (
+        <div className="notice coral" style={{ marginTop: 12 }}>
+          ✕ {problem.fatal ?? 'No valid rows — every row failed validation:'}
+          {problem.errors.length > 0 && (
+            <ul style={{ margin: '6px 0 0', paddingLeft: 18 }}>
+              {problem.errors.slice(0, 12).map((e, i) => <li key={i}>Line {e.line}: {e.message}</li>)}
+            </ul>
+          )}
+        </div>
+      )}
 
       {result && w && wo && (
         <div style={{ marginTop: 14 }}>
@@ -116,7 +129,7 @@ export default function CsvLab({ state }: Props) {
 
           {(w.precision != null || w.recall != null) && (
             <div className="notice blue" style={{ marginTop: 12 }}>
-              Labelled rows ({w.recoveredLabelled}): guardrail <strong>precision {(w.precision ?? 0) * 100 >= 0.5 ? `${((w.precision ?? 0) * 100).toFixed(0)}%` : '—'}</strong>
+              Labelled rows ({w.recoveredLabelled}): guardrail <strong>precision {w.precision != null ? `${(w.precision * 100).toFixed(0)}%` : '—'}</strong>
               {' '}· <strong>recall {w.recall != null ? `${(w.recall * 100).toFixed(0)}%` : '—'}</strong>
               {' '}(blocked/escalated = predicted-bad). Bypasses count against recall — that's residual risk, by design.
             </div>
@@ -132,7 +145,7 @@ export default function CsvLab({ state }: Props) {
             <table className="tbl">
               <thead><tr><th>Line</th><th>Agent / peril</th><th>Tool</th><th className="num">Amount</th><th>Verdict</th><th>Rule / claim</th><th className="num">Payout</th></tr></thead>
               <tbody>
-                {w.results.map((r, i) => (
+                {w.results.slice(0, MAX_SHOWN).map((r, i) => (
                   <tr key={i}>
                     <td className="mono" style={{ fontSize: 11.5 }}>{r.line}</td>
                     <td><div style={{ fontWeight: 600, fontSize: 12.5 }}>{r.agentName}</div><div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{r.peril}</div></td>
@@ -140,7 +153,7 @@ export default function CsvLab({ state }: Props) {
                     <td className="num">{eur(r.amount)}</td>
                     <td>
                       <Badge variant="outline" className={`${r.verdict === 'block' ? 'denied' : r.verdict === 'escalate' ? 'referred' : r.verdict === 'bypassed' ? 'referred' : r.claimStatus === 'paid' || r.claimStatus === 'paid_partial' ? 'paid' : 'fine'}`}>
-                        {r.verdict === 'block' ? 'Blocked' : r.verdict === 'escalate' ? 'Held' : r.verdict === 'bypassed' ? 'Bypassed→claim' : r.claimRef ? `Claim ${r.claimStatus}` : 'Allowed'}
+                        {r.verdict === 'block' ? 'Blocked' : r.verdict === 'escalate' ? 'Held' : r.verdict === 'bypassed' ? (r.claimRef ? 'Bypassed→claim' : 'Bypassed') : r.claimRef ? `Claim ${r.claimStatus}` : 'Allowed'}
                       </Badge>
                     </td>
                     <td className="mono" style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{r.ruleLabel ?? (r.claimRef ? `${r.claimRef} · ${r.reasonCode}` : '')}</td>
@@ -150,6 +163,7 @@ export default function CsvLab({ state }: Props) {
               </tbody>
             </table>
           </div>
+          {w.results.length > MAX_SHOWN && <div className="sub" style={{ marginTop: 8 }}>Showing the first {MAX_SHOWN} of {w.results.length.toLocaleString('en-GB')} rows — export the results for the full list.</div>}
           <div className="sub" style={{ marginTop: 8 }}>Sandbox run: the seeded portfolio is untouched. Incident rows never pass guardrails (they already happened) — they go straight to claims.</div>
         </div>
       )}

@@ -109,10 +109,15 @@ export function quote(
     { label: 'Expected claims (frequency × severity)', amount: Math.round(expectedLoss), note: `${expectedClaimsPerYear.toFixed(1)} claims/yr × ${eur(Math.round(avgSeverity))} avg severity` },
     { label: highRisk ? `Volatility / catastrophe load (${pct(pricing.volatilityLoadHighRisk)})` : `Volatility load (${pct(pricing.volatilityLoad)})`, amount: Math.round(catLoad), note: 'Uncertainty in failure frequency for AI agents' },
     { label: `Expenses & margin gross-up (to ${pct(pricing.targetLossRatio)} target LR)`, amount: Math.round(grossedUp - loadedLoss), note: `Priced to a ${pct(pricing.targetLossRatio)} target loss ratio` },
-    { label: `Policy limit factor (×${limitFactor.toFixed(2)})`, amount: Math.round(grossedUp * (limitFactor - 1) * (1 - dedCredit)), note: `Limit is ${limitRatio.toFixed(1)}× largest transaction` },
+    { label: `Policy limit factor (×${limitFactor.toFixed(2)})`, amount: Math.round(grossedUp * (limitFactor - 1)), note: `Limit is ${limitRatio.toFixed(1)}× largest transaction` },
     { label: `Deductible credit (−${(dedCredit * 100).toFixed(0)}%)`, amount: -Math.round(grossedUp * limitFactor * dedCredit), note: `Insured retains first ${eur(app.deductible)}` },
     { label: 'Policy fee', amount: Math.round(pricing.policyFee), note: 'Fixed policy administration' },
   ];
+
+  const beforeMinimum = grossedUp * limitFactor * (1 - dedCredit) + pricing.policyFee;
+  if (premium > Math.round(beforeMinimum)) {
+    waterfall.push({ label: 'Minimum premium top-up', amount: Math.round(premium - beforeMinimum), note: `Raised to the ${eur(pricing.minimumPremium)} minimum premium` });
+  }
 
   const { checks, decision } = evaluateGuardrails(app, { riskScore, premiumAnnual: premium }, guardrails);
 

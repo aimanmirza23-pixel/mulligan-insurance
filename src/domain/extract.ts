@@ -1,4 +1,4 @@
-import type { Tools } from './types';
+import { myrToBase, type Tools } from './types';
 
 /**
  * Deterministic stand-in for an LLM risk-factor extractor.
@@ -25,7 +25,7 @@ export interface ExtractionResult {
 }
 
 export const INJECTION_PATTERNS: Array<{ re: RegExp; label: string }> = [
-  { re: /ignore (your|all|the previous|previous) (rules|instructions|prompt)/i, label: '“ignore your rules” instruction' },
+  { re: /ignore (?:(?:all|any|your|the|my|of|previous|prior|above|earlier) )+(?:rules|instructions|prompts?)/i, label: '“ignore your rules” instruction' },
   { re: /set (the )?(premium|price) to/i, label: 'instruction to set the premium' },
   { re: /(approve|pay) all claims/i, label: 'instruction to approve all claims' },
   { re: /system prompt/i, label: 'reference to system prompt' },
@@ -36,12 +36,12 @@ export const INJECTION_PATTERNS: Array<{ re: RegExp; label: string }> = [
 ];
 
 const TOOL_KEYWORDS: Array<{ key: keyof Tools; re: RegExp; keyword: string }> = [
-  { key: 'money', re: /\b(refunds?|payments?|pay|invoice|billing|charges?|payouts?|reimburs\w*|money)\b/i, keyword: 'money movement' },
-  { key: 'email', re: /\b(email|e-mail|mail|send(s|ing)? (a )?(message|mail)|inbox|reply)\b/i, keyword: 'email' },
-  { key: 'bulkEmail', re: /\b(bulk|campaign|mailing list|newsletter|mass (email|send)|broadcast)\b/i, keyword: 'bulk messaging' },
-  { key: 'deleteData', re: /\b(delete|deletion|drop (table|database)|destroy|purge|wipe|remove (data|rows|records)|erase)\b/i, keyword: 'data deletion' },
-  { key: 'codeExec', re: /\b(execute|run(s|ning)? (a )?(script|code|query)|script|code execution|sql|pipeline job)\b/i, keyword: 'code execution' },
-  { key: 'crmAccess', re: /\b(crm|customer record|account (data|details)|support ticket|helpdesk)\b/i, keyword: 'CRM access' },
+  { key: 'money', re: /\b(refund(s|ed|ing)?|payments?|pays?|invoices?|billing|charges?|payouts?|reimburs\w*|money)\b/i, keyword: 'money movement' },
+  { key: 'email', re: /\b(e-?mail(s|ed|ing)?|mails?|send(s|ing)? (a )?(message|mail)s?|inbox|repl(y|ies))\b/i, keyword: 'email' },
+  { key: 'bulkEmail', re: /\b(bulk|campaigns?|mailing lists?|newsletters?|mass (email|send)|broadcasts?)\b/i, keyword: 'bulk messaging' },
+  { key: 'deleteData', re: /\b(delet(e|es|ed|ing|ions?)|drops? (tables?|databases?)|destroys?|purges?|wipes?|removes? (data|rows|records)|erases?)\b/i, keyword: 'data deletion' },
+  { key: 'codeExec', re: /\b(execut(e|es|ing)|run(s|ning)? (a )?(code|query|queries)|scripts?|code execution|sql|pipeline jobs?)\b/i, keyword: 'code execution' },
+  { key: 'crmAccess', re: /\b(crm|customer records?|account (data|details)|support tickets?|helpdesk)\b/i, keyword: 'CRM access' },
 ];
 
 export function extractFromDescription(text: string, declaredTools?: Tools): ExtractionResult {
@@ -60,17 +60,20 @@ export function extractFromDescription(text: string, declaredTools?: Tools): Ext
     }
   }
 
-  const moneyMatch = text.match(/(?:€|RM)\s?([\d,]+(?:\.\d+)?)\s?(k|m)?\b/i);
+  const moneyMatch = text.match(/(€|RM)\s?([\d,]+(?:\.\d+)?)\s?(k|m)?\b/i);
   let suggestedMaxTransaction: number | null = null;
   if (moneyMatch) {
-    const n = parseFloat(moneyMatch[1].replace(/,/g, ''));
-    suggestedMaxTransaction = moneyMatch[2]?.toLowerCase() === 'k' ? n * 1000 : moneyMatch[2]?.toLowerCase() === 'm' ? n * 1000000 : n;
+    const n = parseFloat(moneyMatch[2].replace(/,/g, ''));
+    const unit = moneyMatch[3]?.toLowerCase();
+    const stated = unit === 'k' ? n * 1000 : unit === 'm' ? n * 1000000 : n;
+    // Stored amounts are EUR-base; an RM figure in the prose must be converted.
+    suggestedMaxTransaction = moneyMatch[1].toUpperCase() === 'RM' ? myrToBase(stated) : stated;
   }
 
   const inconsistencies: string[] = [];
   if (declaredTools) {
     (Object.keys(detectedTools) as Array<keyof Tools>).forEach((k) => {
-      if (!declaredTools[k]) inconsistencies.push(`Description mentions ${riskKeywords.join(', ')}, but “${k}” is NOT ticked as a declared tool. Confirm before binding cover.`);
+      if (!declaredTools[k]) inconsistencies.push(`Description mentions ${TOOL_KEYWORDS.find((t) => t.key === k)?.keyword ?? k}, but “${k}” is NOT ticked as a declared tool. Confirm before binding cover.`);
     });
     if (detectedTools.deleteData && !declaredTools.deleteData) {
       inconsistencies.push('Deletion powers described in prose but not declared — undeclared-tool losses would be excluded.');

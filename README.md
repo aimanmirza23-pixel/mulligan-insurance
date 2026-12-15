@@ -56,7 +56,7 @@ ignored. `buildEmptyState()` still exists for a clean start but is not the defau
   audited, fail-closed, deny-by-default tool allowlist. Customers author rules
   in Safety Studio (templates + validation + test bench; no arbitrary code),
   rules satisfy mandatory controls, and prevented losses are measured on the
-  dashboard. Sample CSV: €24,450 paid with guardrails vs €60,000 without.
+  dashboard. Sample CSV: €11,050 paid with guardrails vs €46,600 without.
 - **Changeable rates with guardrails:** the whole filing (target LR, loads,
   frequency/severity rates, control credits) is editable in-app, but hard
   bounds clamp every value (e.g. target LR 30–85%, decline score 70–98) and
@@ -79,7 +79,7 @@ ignored. `buildEmptyState()` still exists for a clean start but is not the defau
   money and dual approval for deletion; appetite caps on premium/limit/reach.
 - **Claims:** see the ordered rules above — fast-track threshold (default
   €10,000) and small-claim threshold (default €1,000) are guardrail settings.
-  Tests (`src/domain/engine.test.ts`, 15 tests) assert monotonic pricing,
+  Tests (`src/domain/*.test.ts`, 43 tests) assert monotonic pricing,
   filing clamps, guardrail verdicts, rule precedence, limit/deductible maths,
   the fast-track, and injection quarantine.
 

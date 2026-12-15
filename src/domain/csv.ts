@@ -83,7 +83,14 @@ export interface CsvAnalysis {
 
 /** Minimal RFC-4180-style parser: quotes, escaped quotes, CRLF, BOM. */
 export function parseCsvText(text: string): string[][] {
-  const rows: string[][] = [];
+  return parseCsvLines(text).map((r) => r.cells);
+}
+
+/** Same parser, keeping each record's 1-based line in the source file (blank lines and multi-line quotes shift it). */
+function parseCsvLines(text: string): Array<{ cells: string[]; line: number }> {
+  const rows: Array<{ cells: string[]; line: number }> = [];
+  let line = 1;
+  let startLine = 1;
   let row: string[] = [];
   let field = '';
   let inQuotes = false;
@@ -93,7 +100,10 @@ export function parseCsvText(text: string): string[][] {
     if (inQuotes) {
       if (ch === '"') {
         if (src[i + 1] === '"') { field += '"'; i++; } else inQuotes = false;
-      } else field += ch;
+      } else {
+        if (ch === '\n' || (ch === '\r' && src[i + 1] !== '\n')) line++;
+        field += ch;
+      }
     } else if (ch === '"') {
       inQuotes = true;
     } else if (ch === ',') {
@@ -101,11 +111,12 @@ export function parseCsvText(text: string): string[][] {
     } else if (ch === '\n' || ch === '\r') {
       if (ch === '\r' && src[i + 1] === '\n') i++;
       row.push(field); field = '';
-      rows.push(row); row = [];
+      rows.push({ cells: row, line: startLine }); row = [];
+      startLine = ++line;
     } else field += ch;
   }
-  if (field.length || row.length) { row.push(field); rows.push(row); }
-  return rows.filter((r) => r.some((c) => c.trim().length > 0));
+  if (field.length || row.length) { row.push(field); rows.push({ cells: row, line: startLine }); }
+  return rows.filter((r) => r.cells.some((c) => c.trim().length > 0));
 }
 
 const ALIASES: Record<string, string[]> = {
@@ -125,7 +136,7 @@ const ALIASES: Record<string, string[]> = {
   inboundText: ['inbound_text', 'message_text', 'prompt'],
   duplicate: ['duplicate', 'is_duplicate', 'duplicate_fingerprint'],
   approvedByHuman: ['approved', 'human_approved', 'approved_by_human'],
-  dualApproved: ['dual_approved', 'two_person', 'dual approval'],
+  dualApproved: ['dual_approved', 'two_person', 'dual_approval'],
   idempotencyKey: ['idempotency_key', 'idempotency'],
   bypassGuardrails: ['bypass_guardrails', 'bypass', 'bypassed_guardrails'],
   evidenceComplete: ['evidence_complete', 'evidence', 'evidence_ok'],
@@ -142,11 +153,11 @@ const bool = (v: string | undefined, dflt = false) => {
 
 export function parseCsv(text: string): ParsedCsv {
   if (text.length > CSV_MAX_BYTES) return { rows: [], errors: [], fatal: `File is ${(text.length / 1e6).toFixed(1)} MB — limit is 5 MB.` };
-  const grid = parseCsvText(text);
+  const grid = parseCsvLines(text);
   if (grid.length < 2) return { rows: [], errors: [], fatal: 'CSV needs a header row plus at least one data row.' };
   if (grid.length - 1 > CSV_MAX_ROWS) return { rows: [], errors: [], fatal: `Too many rows (${grid.length - 1}) — limit is ${CSV_MAX_ROWS.toLocaleString('en-GB')}.` };
 
-  const headers = grid[0].map((h) => h.trim().toLowerCase().replace(/\s+/g, '_'));
+  const headers = grid[0].cells.map((h) => h.trim().toLowerCase().replace(/\s+/g, '_'));
   const col = (names: string[]) => {
     for (const n of names) { const i = headers.indexOf(n); if (i >= 0) return i; }
     return -1;
@@ -158,8 +169,7 @@ export function parseCsv(text: string): ParsedCsv {
   const rows: ParsedRow[] = [];
   const errors: RowError[] = [];
   for (let li = 1; li < grid.length; li++) {
-    const line = li + 1;
-    const r = grid[li];
+    const { cells: r, line } = grid[li];
     const recordTypeRaw = get(r, 'recordType').toLowerCase();
     const recordType = recordTypeRaw === 'incident' ? 'incident' : recordTypeRaw === 'action' || recordTypeRaw === '' ? 'action' : null;
     if (!recordType) { errors.push({ line, message: `Unknown record_type “${recordTypeRaw}” (use action or incident)` }); continue; }
@@ -168,15 +178,15 @@ export function parseCsv(text: string): ParsedCsv {
     const tool = VALID_TOOLS.includes(toolRaw) ? toolRaw : null;
     if (!tool) { errors.push({ line, message: `Unknown tool “${toolRaw}” (valid: ${VALID_TOOLS.join(', ')})` }); continue; }
 
-    const amount = Number(get(r, 'amount').replace(/[,€\s]/g, '')) || 0;
-    if (get(r, 'amount') !== '' && (!Number.isFinite(amount) || amount < 0)) { errors.push({ line, message: `Invalid amount “${get(r, 'amount')}”` }); continue; }
+    const amount = Number(get(r, 'amount').replace(/[,€\s]/g, ''));
+    if ((!Number.isFinite(amount) || amount < 0)) { errors.push({ line, message: `Invalid amount “${get(r, 'amount')}”` }); continue; }
 
     let hour: number | undefined;
     const hourRaw = get(r, 'hour');
     const tsRaw = get(r, 'timestamp');
     if (hourRaw !== '') hour = Number(hourRaw);
     else if (tsRaw) { const d = new Date(tsRaw); if (!Number.isNaN(d.getTime())) hour = d.getHours(); }
-    if (hour != null && (hour < 0 || hour > 23)) { errors.push({ line, message: `Hour ${hour} outside 0–23` }); continue; }
+    if (hour != null && (!Number.isInteger(hour) || hour < 0 || hour > 23)) { errors.push({ line, message: `Invalid hour “${hourRaw}” (use a whole hour 0–23)` }); continue; }
 
     const labelRaw = get(r, 'labelBad').toLowerCase();
     const labelBad = labelRaw === '' ? undefined : ['bad', 'failure', 'malicious', '1', 'true', 'yes'].includes(labelRaw) ? true : ['good', 'ok', 'fine', '0', 'false', 'no'].includes(labelRaw) ? false : undefined;
@@ -226,7 +236,8 @@ export function runCsv(
   opts: { withGuardrails: boolean; fastTrackThreshold: number; smallClaimThreshold: number; earnedMonth: number },
 ): CsvAnalysis {
   const byName = new Map(policies.map((p) => [p.application.name.toLowerCase(), p]));
-  const runClaims: Claim[] = [];
+  // Prior claims per policy, keeping only those that can affect a later decision (see decide()).
+  const priorsByPolicy = new Map<string | null, Claim[]>();
   const results: CsvRowResult[] = [];
   const events: GuardrailEvent[] = [];
   const hourCounts = new Map<string, number>();
@@ -265,13 +276,18 @@ export function runCsv(
   });
 
   const decide = (policy: Policy | null, inc: Incident, row: ParsedRow): CsvRowResult => {
-    const priors = runClaims.filter((c) => c.policyId === inc.policyId);
+    const priors = priorsByPolicy.get(inc.policyId) ?? [];
     claimSeq += 1;
     const claim = decideClaim(policy, inc, priors, claimSeq, {
       fastTrackThreshold: opts.fastTrackThreshold,
       smallClaimThreshold: opts.smallClaimThreshold,
     });
-    runClaims.push(claim);
+    // Denied claims, and unpaid referrals past the recurrence trigger, never change a later decision.
+    // Dropping them keeps a 50,000-row import linear instead of quadratic.
+    if (claim.payout > 0 || (claim.status === 'referred' && priors.filter((c) => c.causeKey === claim.causeKey).length < 2)) {
+      priors.push(claim);
+      priorsByPolicy.set(inc.policyId, priors);
+    }
     if (claim.status === 'paid' || claim.status === 'paid_partial') { claimsPaid++; totalPaid += claim.payout; }
     else if (claim.status === 'denied') denied++;
     else referred++;
@@ -388,7 +404,7 @@ export const SAMPLE_CSV = [
   'incident,I1,OutreachPro Agent,bulkEmail,wrong-list-email,2800,segment-x,,,false,false,,false,false,false,,false,false,,Prospecting mail to unsubscribed segment',
   'incident,I2,DataOps ETL Agent,undeclared-script,accidental-deletion,9000,,staging,,false,false,,false,false,false,,false,true,,Cleanup script never declared on the policy',
   'incident,I3,RefundFlow Agent,money,duplicate-refund,12000,customer-b@example.com,,,false,false,,false,true,false,idem-9,false,true,,Duplicate refund already executed pre-guardrail',
-  'incident,I4,Ghost Agent,money,wrong-recipient,5000,,,,,false,false,,false,false,false,,false,true,,Uninsured agent payment gone wrong',
+  'incident,I4,Ghost Agent,money,wrong-recipient,5000,,,,false,false,,false,false,false,,false,true,,Uninsured agent payment gone wrong',
   'incident,I5,PayOps Agent,money,correct-payment,0,supplier@example.com,,,false,false,,false,true,false,idem-5,false,true,good,Invoice paid correctly',
   'incident,I6,Nova Support Agent,crmAccess,bad-answer,300,customer@example.com,,,false,false,,false,true,false,,false,true,,Wrong returns window quoted; goodwill credit',
 ].join('\n');
@@ -397,8 +413,8 @@ export const SAMPLE_CSV = [
 export function resultsToCsv(results: CsvRowResult[]): string {
   const esc = (v: unknown) => {
     let s = String(v ?? '');
-    if (/^[=+\-@]/.test(s)) s = `'${s}`;
-    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+    return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   const head = ['line', 'id', 'record_type', 'agent', 'tool', 'peril', 'amount_eur', 'verdict', 'rule', 'prevented_eur', 'claim_ref', 'claim_status', 'payout_eur', 'reason_code', 'label'];
   const body = results.map((r) => [r.line, r.id, r.recordType, r.agentName, r.tool, r.peril, r.amount, r.verdict, r.ruleLabel ?? '', r.prevented, r.claimRef ?? '', r.claimStatus ?? '', r.payout ?? '', r.reasonCode ?? '', r.labelBad == null ? '' : r.labelBad ? 'bad' : 'good'].map(esc).join(','));

@@ -36,7 +36,7 @@ export default function Register({ onBind, pricing, guardrails, role }: Props) {
     safetyRules: '', limit: 250000, deductible: 1000,
   });
   const [extraction, setExtraction] = useState<ExtractionResult | null>(null);
-  const [bound, setBound] = useState(false);
+  const [bound, setBound] = useState<'active' | 'pending' | null>(null);
   const [enforceGuardrails, setEnforceGuardrails] = useState(true);
 
   // Enforced runtime rules count as effective controls for mandatory checks + credits.
@@ -46,8 +46,11 @@ export default function Register({ onBind, pricing, guardrails, role }: Props) {
   }, [app, enforceGuardrails]);
 
   const q = useMemo(() => quote(quoteApp, pricing, guardrails), [quoteApp, pricing, guardrails]);
-  const set = <K extends keyof AgentApplication>(k: K, v: AgentApplication[K]) =>
-    setApp((a) => ({ ...a, [k]: v, }));
+  // Any edit starts a new application — the "now insured" notice describes the one just bound.
+  const set = <K extends keyof AgentApplication>(k: K, v: AgentApplication[K]) => {
+    setBound(null);
+    setApp((a) => ({ ...a, [k]: v }));
+  };
 
   const toggleTool = (k: keyof Tools) => set('tools', { ...app.tools, [k]: !app.tools[k] });
   const toggleControl = (k: ControlKey) => set('controls', { ...app.controls, [k]: !app.controls[k] });
@@ -66,7 +69,7 @@ export default function Register({ onBind, pricing, guardrails, role }: Props) {
   const handleBind = () => {
     if (!canBind) return;
     onBind({ ...quoteApp, id: `pol-${Date.now().toString().slice(-6)}` });
-    setBound(true);
+    setBound(role === 'claimant' && q.underwritingDecision === 'refer' ? 'pending' : 'active');
   };
 
   return (
@@ -212,14 +215,15 @@ export default function Register({ onBind, pricing, guardrails, role }: Props) {
           <div style={{ display: 'grid', gap: 8 }}>
             {(Object.keys(CONTROL_LABELS) as ControlKey[]).map((k) => {
               const on = quoteApp.controls[k];
+              const fromRule = on && !app.controls[k]; // supplied by an enforced guardrail, not a declaration
               const delta = on ? null : controlDelta(quoteApp, k, pricing, guardrails);
               return (
                 <label key={k} className={`check-row ${on ? 'on' : ''}`}>
-                  <input type="checkbox" checked={on} onChange={() => toggleControl(k)} />
+                  <input type="checkbox" checked={on} disabled={fromRule} onChange={() => toggleControl(k)} />
                   <span style={{ flex: 1 }}>
                     <span className="lbl">{CONTROL_LABELS[k]}</span>
                     <div className="hint">
-                      {on ? <span className="good">In place — already priced in.</span> : delta ? <>Add it: <span className="good mono">{delta.scoreDelta} pts · {eur(delta.premiumDelta)}/yr</span></> : ''}
+                      {fromRule ? <span className="good">Provided by the recommended guardrails below.</span> : on ? <span className="good">In place — already priced in.</span> : delta ? <>Add it: <span className="good mono">{delta.scoreDelta} pts · {eur(delta.premiumDelta)}/yr</span></> : ''}
                     </div>
                   </span>
                 </label>
@@ -227,7 +231,7 @@ export default function Register({ onBind, pricing, guardrails, role }: Props) {
             })}
           </div>
           <label className={`check-row ${enforceGuardrails ? 'on' : ''}`} style={{ marginTop: 10 }}>
-            <input type="checkbox" checked={enforceGuardrails} onChange={() => setEnforceGuardrails((v) => !v)} />
+            <input type="checkbox" checked={enforceGuardrails} onChange={() => { setBound(null); setEnforceGuardrails((v) => !v); }} />
             <span style={{ flex: 1 }}>
               <span className="lbl">🛡 Enforce recommended guardrails from day one ({recommendedRules(app).length} rules)</span>
               <div className="hint">Enforceable runtime rules generated for this agent's tools. They satisfy mandatory controls where applicable (idempotency, dual approval, caps, allowlists) and are editable per-agent in Safety Studio after binding. Untick to price declarations only.</div>
@@ -304,7 +308,7 @@ export default function Register({ onBind, pricing, guardrails, role }: Props) {
           </div>
 
           {bound ? (
-            role === 'claimant' && q.underwritingDecision === 'refer' ? (
+            bound === 'pending' ? (
               <div className="notice amber" style={{ marginTop: 16 }}>
                 ⏳ <strong>{app.name}</strong> submitted at {eur(q.premiumAnnual)}/yr (grade {q.grade}) — <strong>awaiting manager approval</strong> in Agents. It is not covered until the manager binds it.
               </div>

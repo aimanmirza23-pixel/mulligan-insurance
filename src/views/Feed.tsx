@@ -18,7 +18,9 @@ export default function Feed({ state, role, onIncidents, onOpenClaim, onResolveE
   const [playing, setPlaying] = useState(false);
   const [queue, setQueue] = useState<Incident[]>(() => demoQueue(buildSeedStatePolicies(state)));
   const [queueIdx, setQueueIdx] = useState(0);
-  const [lastNewId, setLastNewId] = useState<string | null>(null);
+  // App assigns the stored incident id, so highlight by position: newest item once this view has added one.
+  const [hasNew, setHasNew] = useState(false);
+  const newestId = hasNew ? state.incidents[state.incidents.length - 1]?.id : undefined;
   const timer = useRef<number | null>(null);
 
   // Queue is rebuilt when the portfolio changes size (new agents registered).
@@ -37,7 +39,7 @@ export default function Feed({ state, role, onIncidents, onOpenClaim, onResolveE
     if (queueIdx >= queue.length) { setPlaying(false); return; }
     const inc = queue[queueIdx];
     setQueueIdx((i) => i + 1);
-    setLastNewId(inc.id);
+    setHasNew(true);
     onIncidents([inc]);
   };
 
@@ -53,7 +55,7 @@ export default function Feed({ state, role, onIncidents, onOpenClaim, onResolveE
     if (!active.length) return;
     const policy = active[Math.floor(Math.random() * active.length)];
     const inc = randomIncident(policy, Math.random, Date.now() % 100000);
-    setLastNewId(inc.id);
+    setHasNew(true);
     onIncidents([inc]);
   };
 
@@ -70,7 +72,7 @@ export default function Feed({ state, role, onIncidents, onOpenClaim, onResolveE
   return (
     <div style={{ display: 'grid', gridTemplateColumns: '360px 1fr', gap: 16, alignItems: 'start' }}>
       <div style={{ display: 'grid', gap: 14, position: 'sticky', top: 18 }}>
-        {role === 'claimant' && <ReportForm state={state} onSubmit={(inc) => { setLastNewId(inc.id); onIncidents([inc]); }} />}
+        {role === 'claimant' && <ReportForm state={state} onSubmit={(inc) => { setHasNew(true); onIncidents([inc]); }} />}
         {role !== 'claimant' && (
         <Card>
           <h3>Simulation Controls</h3>
@@ -123,7 +125,7 @@ export default function Feed({ state, role, onIncidents, onOpenClaim, onResolveE
             const pendingEv = inc.outcome === 'escalated' ? (state.guardrailEvents ?? []).find((e) => e.incidentId === inc.id && e.status === 'escalated_pending') : undefined;
             const iconColor = inc.outcome === 'blocked' ? 'var(--blue)' : isFail ? 'var(--coral)' : inc.outcome === 'escalated' ? 'var(--amber)' : 'var(--lime)';
             return (
-              <div key={inc.id} className={`feed-item ${lastNewId === inc.id ? 'new' : ''}`}>
+              <div key={inc.id} className={`feed-item ${newestId === inc.id ? 'new' : ''}`}>
                 <div className="feed-icon" style={{ color: iconColor, borderColor: iconColor }}>
                   {inc.outcome === 'blocked' ? '⛨' : inc.outcome === 'escalated' ? '!' : isFail ? '!' : '✓'}
                 </div>
@@ -221,7 +223,10 @@ function ReportForm({ state, onSubmit }: { state: PortfolioState; onSubmit: (inc
       occurredLabel: 'reported just now', source: 'live',
       amount: lossBase, recipient: recipient || undefined,
       duplicateFingerprint: dup, bypassGuardrails: bypass,
-      approvedByHuman: evApproval, excluded: opt.peril === 'regulatory-fine',
+      approvedByHuman: evApproval, dualApproved: evApproval,
+      // Without a key every reported payment would hit the idempotency rule and never reach claims; replays are flagged via `dup`.
+      idempotencyKey: opt.tool === 'money' && !dup ? `report-${Date.now()}` : undefined,
+      excluded: opt.peril === 'regulatory-fine',
     };
     onSubmit(inc);
     setDone(true);

@@ -29,6 +29,17 @@ export interface MonteCarloResult {
 
 const CAPITAL_FREE = 120_000;
 
+/** Poisson sample (Knuth), split into chunks so large means neither truncate nor underflow. */
+function poisson(rng: () => number, mean: number) {
+  let total = 0;
+  for (let left = mean; left > 0; left -= 30) {
+    const limit = Math.exp(-Math.min(left, 30));
+    let prob = rng();
+    while (prob > limit) { total++; prob *= rng(); }
+  }
+  return total;
+}
+
 function normal(rng: () => number) {
   // Box–Muller
   let u = 0, v = 0;
@@ -89,11 +100,7 @@ export function monteCarlo(policies: Policy[], seed: number, runs = 2000, reinsu
     let paid = 0;
     for (const p of active) {
       const expectedPerMonth = p.quote.expectedClaimsPerYear / 12;
-      // Poisson(ish) via Knuth for small means.
-      const L = Math.exp(-expectedPerMonth);
-      let k = 0, prob = 1;
-      do { k++; prob *= rng(); } while (prob > L && k < 20);
-      const n = k - 1;
+      const n = poisson(rng, expectedPerMonth);
       for (let i = 0; i < n; i++) {
         if (rng() < 0.12) continue; // denied / excluded share
         const severity = Math.max(100, p.quote.avgSeverity * Math.exp(normal(rng) * 0.9));
@@ -114,7 +121,7 @@ export function monteCarlo(policies: Policy[], seed: number, runs = 2000, reinsu
   const histogram: MonteCarloResult['histogram'] = [];
   for (let i = 0; i < bins; i++) {
     const from = (max / bins) * i, to = (max / bins) * (i + 1);
-    const count = ratios.filter((r) => r >= from && (i === bins - 1 ? r <= to : r < to)).length;
+    const count = ratios.filter((r) => r >= from && (i === bins - 1 || r < to)).length;
     histogram.push({ from, to, count });
   }
 

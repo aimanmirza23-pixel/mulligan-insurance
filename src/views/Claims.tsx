@@ -13,11 +13,12 @@ interface Props {
   onSelect: (c: Claim | null) => void;
   onHumanDecide: (claimId: string, approve: boolean) => void;
   onResubmitEvidence: (claimId: string) => void;
+  onRequestEvidence: (claimId: string) => void;
 }
 
 type Filter = 'all' | ClaimStatus;
 
-export default function Claims({ state, role, selected, onSelect, onHumanDecide, onResubmitEvidence }: Props) {
+export default function Claims({ state, role, selected, onSelect, onHumanDecide, onResubmitEvidence, onRequestEvidence }: Props) {
   const [filter, setFilter] = useState<Filter>('all');
   const counts = useMemo(() => ({
     all: state.claims.length,
@@ -29,6 +30,8 @@ export default function Claims({ state, role, selected, onSelect, onHumanDecide,
   const list = [...state.claims].reverse().filter((c) =>
     filter === 'all' ? true : filter === 'paid' ? (c.status === 'paid' || c.status === 'paid_partial') : c.status === filter,
   );
+
+  const evidenceRequested = Boolean(selected?.trace.some((s) => s.rule === 'Evidence requested'));
 
   return (
     <div>
@@ -113,7 +116,10 @@ export default function Claims({ state, role, selected, onSelect, onHumanDecide,
               <strong>Why:</strong> {selected.reasonText}
             </div>
 
-            {selected.status === 'referred' && role === 'claimant' && (
+            {selected.status === 'referred' && role === 'claimant' && selected.reasonCode !== 'EVIDENCE_INCOMPLETE' && (
+              <div className="notice amber" style={{ marginTop: 14 }}>Your evidence is complete. A claim officer has to decide this one — there is nothing more for you to submit.</div>
+            )}
+            {selected.status === 'referred' && role === 'claimant' && selected.reasonCode === 'EVIDENCE_INCOMPLETE' && (
               <Card style={{ marginTop: 14, borderColor: 'rgba(255,180,84,0.5)' }}>
                 <h3>Your Move — Submit Evidence</h3>
                 <div className="sub" style={{ marginBottom: 12 }}>This claim was referred because evidence is incomplete. Submit the full evidence pack and the engine re-decides instantly (claim officers see the update live). You cannot approve your own claim.</div>
@@ -127,7 +133,9 @@ export default function Claims({ state, role, selected, onSelect, onHumanDecide,
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                   <Button onClick={() => onHumanDecide(selected.id, true)}>Approve &amp; pay</Button>
                   <Button  variant="destructive" onClick={() => onHumanDecide(selected.id, false)}>Deny claim</Button>
-                  <Button  variant="outline" onClick={() => onResubmitEvidence(selected.id)}>Request evidence</Button>
+                  {selected.reasonCode === 'EVIDENCE_INCOMPLETE' && (
+                    <Button  variant="outline" disabled={evidenceRequested} onClick={() => onRequestEvidence(selected.id)}>{evidenceRequested ? 'Evidence requested ✓' : 'Request evidence'}</Button>
+                  )}
                 </div>
               </Card>
             )}

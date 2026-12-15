@@ -353,8 +353,10 @@ let FX_RATE = 5.62;
 export const setFxRate = (r: number) => { if (Number.isFinite(r) && r > 0) FX_RATE = r; };
 export const getFxRate = () => FX_RATE;
 
-export const eur = (n: number) =>
-  (n * FX_RATE).toLocaleString('en-MY', { style: 'currency', currency: 'MYR', maximumFractionDigits: 0 });
+// Reused formatter: toLocaleString builds a new one per call, which dominates large CSV runs.
+const MYR_WHOLE = new Intl.NumberFormat('en-MY', { style: 'currency', currency: 'MYR', maximumFractionDigits: 0 });
+
+export const eur = (n: number) => MYR_WHOLE.format(n * FX_RATE);
 
 export const eurExact = (n: number) =>
   (n * FX_RATE).toLocaleString('en-MY', { style: 'currency', currency: 'MYR', minimumFractionDigits: 2, maximumFractionDigits: 2 });

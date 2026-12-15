@@ -53,9 +53,9 @@ describe('claims engine', () => {
   const state = buildSeedState();
   const policy = state.policies[1]; // RefundFlow
 
-  it('seed portfolio loads with agents, incidents and claims', () => {
-    expect(state.policies.length).toBe(6);
-    expect(state.incidents.length).toBeGreaterThanOrEqual(25);
+  it('seed portfolio loads with the demo agents, incidents and claims', () => {
+    expect(state.policies.length).toBe(4);
+    expect(state.incidents.length).toBeGreaterThanOrEqual(12);
     expect(state.claims.some((c) => c.status === 'paid')).toBe(true);
     expect(state.claims.some((c) => c.status === 'denied')).toBe(true);
     expect(state.claims.some((c) => c.status === 'referred')).toBe(true);

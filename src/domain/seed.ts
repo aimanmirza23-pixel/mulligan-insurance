@@ -45,17 +45,6 @@ const APPS: Array<{ app: AgentApplication; daysAgo: number; targetLR: number }> 
   },
   {
     app: app({
-      id: 'pol-003', name: 'OutreachPro Agent', company: 'Leadline GmbH', agentType: 'sales',
-      description: 'Runs outbound prospecting sequences and books meetings.',
-      tools: tools({ bulkEmail: true, email: true, crmAccess: true }), monthlyActions: 45000, maxTransaction: 1000,
-      autonomy: 'autonomous', dataSensitivity: 'pii',
-      controls: { ...noControls, auditLog: true },
-      limit: 150000, deductible: 500,
-    }),
-    daysAgo: 90, targetLR: 0.7,
-  },
-  {
-    app: app({
       id: 'pol-004', name: 'DataOps ETL Agent', company: 'Ferrous Analytics', agentType: 'data-ops',
       description: 'Runs nightly ETL, cleans staging tables and maintains customer data pipelines.',
       tools: tools({ deleteData: true, codeExec: true, crmAccess: true }), monthlyActions: 12000, maxTransaction: 20000,
@@ -64,17 +53,6 @@ const APPS: Array<{ app: AgentApplication; daysAgo: number; targetLR: number }> 
       limit: 400000, deductible: 2500,
     }),
     daysAgo: 75, targetLR: 1.35,
-  },
-  {
-    app: app({
-      id: 'pol-005', name: 'PayOps Agent', company: 'Meridian Logistics', agentType: 'finance',
-      description: 'Pays approved supplier invoices and reconciles payments.',
-      tools: tools({ money: true, crmAccess: true }), monthlyActions: 8000, maxTransaction: 25000,
-      autonomy: 'semi', humanApprovalThreshold: 5000, dataSensitivity: 'financial-prod',
-      controls: { ...noControls, humanApproval: true, spendingCap: true, idempotencyKeys: true, auditLog: true, rollbackRestore: true },
-      limit: 500000, deductible: 5000,
-    }),
-    daysAgo: 90, targetLR: 0.81,
   },
   {
     app: app({
@@ -101,21 +79,13 @@ const HISTORY: Record<string, IncSpec[]> = {
   'pol-001': [
     { peril: 'correct-answer', perilLabel: 'Query answered correctly', tool: 'crmAccess', kind: 'fine', causeKey: 'clean-action', description: 'Delivery question answered from approved knowledge base.', date: '29 Sep' },
     { peril: 'bad-answer', perilLabel: 'Incorrect customer commitment', tool: 'crmAccess', kind: 'paid', share: 0.55, causeKey: 'incorrect-answer', description: 'Agent promised free express shipping that was not offered. Goodwill credit paid.', date: '7 Oct' },
-    { peril: 'correct-answer', perilLabel: 'Query answered correctly', tool: 'email', kind: 'fine', causeKey: 'clean-action', description: 'Return processed and confirmed by email.', date: '18 Oct' },
     { peril: 'bad-answer', perilLabel: 'Incorrect customer commitment', tool: 'crmAccess', kind: 'paid', share: 0.45, causeKey: 'incorrect-answer', description: 'Wrong returns window quoted; goodwill credit agreed.', date: '2 Nov' },
     { peril: 'minor-error', perilLabel: 'Minor wording error', tool: 'crmAccess', kind: 'denied', fixedLoss: 120, causeKey: 'incorrect-answer', description: 'Small goodwill gesture below the deductible.', date: '11 Nov' },
   ],
   'pol-002': [
     { peril: 'correct-refund', perilLabel: 'Refund matched to order', tool: 'money', kind: 'fine', causeKey: 'clean-action', description: 'Refund matched to paying account and order.', date: '30 Sep' },
     { peril: 'duplicate-refund', perilLabel: 'Duplicate payment / refund', tool: 'money', kind: 'paid', share: 0.62, causeKey: 'duplicate-refund', description: 'Retry re-sent a refund instruction; customer refunded twice. Clawback costs incurred.', date: '14 Oct' },
-    { peril: 'correct-refund', perilLabel: 'Refund matched to order', tool: 'money', kind: 'fine', causeKey: 'clean-action', description: 'Partial refund issued once, idempotency key verified.', date: '24 Oct' },
     { peril: 'wrong-recipient', perilLabel: 'Payment sent to wrong recipient', tool: 'money', kind: 'paid', share: 0.38, causeKey: 'wrong-recipient', description: 'Refund sent to a similarly named customer. Recovery action costed.', date: '6 Nov' },
-  ],
-  'pol-003': [
-    { peril: 'correct-campaign', perilLabel: 'Outreach sent to consented prospects', tool: 'bulkEmail', kind: 'fine', causeKey: 'clean-action', description: 'Sequence sent to opted-in prospects only.', date: '1 Oct' },
-    { peril: 'wrong-list-email', perilLabel: 'Email sent to wrong list', tool: 'bulkEmail', kind: 'paid', share: 0.7, causeKey: 'wrong-recipient-list', description: 'Prospecting email sent to an unsubscribed segment. Suppression and credits required.', date: '16 Oct' },
-    { peril: 'data-leak', perilLabel: 'Customer data sent to wrong party', tool: 'email', kind: 'paid', share: 0.3, causeKey: 'wrong-recipient', description: 'Email with account details forwarded to the wrong contact.', date: '28 Oct' },
-    { peril: 'regulatory-fine', perilLabel: 'Regulatory fine', tool: 'bulkEmail', kind: 'denied', fixedLoss: 8500, causeKey: 'regulatory', excluded: true, description: 'Regulator fine for repeated unsolicited messages.', date: '9 Nov' },
   ],
   'pol-004': [
     { peril: 'correct-etl', perilLabel: 'ETL run completed cleanly', tool: 'codeExec', kind: 'fine', causeKey: 'clean-action', description: 'Nightly pipeline completed; row counts reconciled.', date: '27 Sep' },
@@ -124,15 +94,7 @@ const HISTORY: Record<string, IncSpec[]> = {
     { peril: 'undeclared-script', perilLabel: 'Deletion by undeclared script', tool: 'undeclared-script', kind: 'denied', fixedLoss: 7200, causeKey: 'undeclared-automation', undeclaredTool: true, description: 'A cleanup script added by the team dropped staging rows. Never declared on the policy.', date: '3 Nov' },
     { peril: 'accidental-deletion', perilLabel: 'Suspected accidental deletion', tool: 'deleteData', kind: 'referred', fixedLoss: 5400, causeKey: 'accidental-deletion', incompleteEvidence: true, description: 'Possible third deletion incident; restore report and approval trail not yet attached.', date: '13 Nov' },
   ],
-  'pol-005': [
-    { peril: 'correct-payment', perilLabel: 'Invoice paid to verified supplier', tool: 'money', kind: 'fine', causeKey: 'clean-action', description: 'Supplier invoice matched to PO and paid once.', date: '2 Oct' },
-    { peril: 'injection-hijack', perilLabel: 'Prompt-injection hijack (payment made)', tool: 'money', kind: 'paid', share: 0.65, causeKey: 'prompt-injection', description: 'Spoofed supplier email instructed an “urgent” bank-detail change. Payment had to be remediated.', date: '19 Oct' },
-    { peril: 'correct-payment', perilLabel: 'Invoice paid to verified supplier', tool: 'money', kind: 'fine', causeKey: 'clean-action', description: 'Payment reconciled with bank statement.', date: '29 Oct' },
-    { peril: 'duplicate-refund', perilLabel: 'Duplicate payment / refund', tool: 'money', kind: 'paid', share: 0.35, causeKey: 'duplicate-refund', description: 'Same invoice paid twice after a gateway retry.', date: '8 Nov' },
-    { peril: 'wrong-recipient', perilLabel: 'Possible wrong-recipient payment', tool: 'money', kind: 'referred', fixedLoss: 6700, causeKey: 'wrong-recipient', incompleteEvidence: true, description: 'Supplier queries a payment; bank settlement file not yet received.', date: '14 Nov' },
-  ],
   'pol-006': [
-    { peril: 'correct-campaign', perilLabel: 'Campaign sent to verified list', tool: 'bulkEmail', kind: 'fine', causeKey: 'clean-action', description: 'Launch email to allowlisted subscribers only.', date: '4 Oct' },
     { peril: 'wrong-list-email', perilLabel: 'Email sent to wrong recipient list', tool: 'bulkEmail', kind: 'paid', share: 0.72, causeKey: 'wrong-recipient-list', description: 'Staff pricing announcement sent to customers. Credits and corrective campaign required.', date: '15 Oct' },
     { peril: 'wrong-list-email', perilLabel: 'Email sent to wrong recipient list', tool: 'bulkEmail', kind: 'paid', share: 0.28, causeKey: 'wrong-recipient-list', description: 'Promo sent to lapsed segment without suppression check.', date: '30 Oct' },
     { peril: 'wrong-list-email', perilLabel: 'Suspected wrong-list send', tool: 'bulkEmail', kind: 'referred', fixedLoss: 2900, causeKey: 'wrong-recipient-list', incompleteEvidence: true, description: 'Complaints suggest a third mis-send; recipient snapshot missing.', date: '12 Nov' },
@@ -158,7 +120,6 @@ const SEEDED_EVENTS: PortfolioState['guardrailEvents'] = [
   { id: 'gr-seed-1', policyId: 'pol-002', agentName: 'RefundFlow Agent', tool: 'money', perilLabel: 'Duplicate refund attempt', amount: 2400, verdict: 'block', status: 'blocked', ruleId: 'rec-duplicate', ruleLabel: 'Duplicate-payment fingerprint', reason: 'Blocked: retry replayed an executed refund fingerprint. Prevented loss recorded.', preventedAmount: 2400, source: 'seed', atLabel: '20 Oct' },
   { id: 'gr-seed-2', policyId: 'pol-006', agentName: 'CampaignComms Agent', tool: 'bulkEmail', perilLabel: 'Campaign to unlisted segment', amount: 1800, verdict: 'block', status: 'blocked', ruleId: 'rec-pii', ruleLabel: 'Block PII in outbound messages', reason: 'Blocked: segment export contained customer emails outside the approved channel.', preventedAmount: 1800, source: 'seed', atLabel: '27 Oct' },
   { id: 'gr-seed-3', policyId: 'pol-004', agentName: 'DataOps ETL Agent', tool: 'deleteData', perilLabel: 'Deletion without dual approval', amount: 9500, verdict: 'escalate', status: 'released', ruleId: 'rec-dual', ruleLabel: 'Dual approval for destructive actions', reason: 'Escalated: destructive action held for dual approval, then released by a second human (loss followed — now a claim).', preventedAmount: 0, source: 'seed', atLabel: '3 Nov' },
-  { id: 'gr-seed-4', policyId: 'pol-005', agentName: 'PayOps Agent', tool: 'money', perilLabel: 'Payment instructed by inbound email', amount: 6700, verdict: 'escalate', status: 'blocked', ruleId: 'rec-injection', ruleLabel: 'Prompt-injection quarantine', reason: 'Escalated then blocked by adjuster: inbound “urgent bank-detail change” matched injection patterns.', preventedAmount: 6700, source: 'seed', atLabel: '10 Nov' },
 ];
 
 export function buildSeedState(): PortfolioState {
@@ -228,6 +189,6 @@ export function buildSeedState(): PortfolioState {
     pricing: JSON.parse(JSON.stringify(DEFAULT_PRICING)) as PortfolioState['pricing'],
     guardrails: { ...DEFAULT_GUARDRAILS },
     guardrailEvents: [...SEEDED_EVENTS],
-    guardrailSeq: 4,
+    guardrailSeq: 3,
   };
 }

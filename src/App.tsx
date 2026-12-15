@@ -39,7 +39,7 @@ const ROLE_ICONS: Record<Role, React.ComponentType> = {
 
 type View = 'dashboard' | 'register' | 'feed' | 'claims' | 'agents' | 'stress' | 'rates' | 'safety';
 
-const STORAGE_KEY = 'mulligan-v1';
+const STORAGE_KEY = 'mulligan-v2';
 
 const VIEW_META: Record<View, { title: string; blurb: string }> = {
   dashboard: { title: 'Underwriting dashboard', blurb: 'Premiums, claims paid and loss ratio per agent type — the quarter at a glance.' },

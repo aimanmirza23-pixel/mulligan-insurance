@@ -22,7 +22,11 @@ npm run build      # production build → dist/ (relative paths, works on GitHub
 ```
 
 State persists in localStorage; **↺ Reset demo** (top right) restores the
-seeded portfolio: 6 agents, 27 tracked actions, 18 claims, €169,766 GWP.
+seeded demo portfolio: 4 agents, 15 tracked actions, 11 claims, RM 709,896 GWP
+(97% loss ratio). The set is intentionally small: one agent per story — a
+profitable support desk, a refunds agent, a data-ops agent bleeding at 135%,
+and a comms agent at 126% — so every claim path (auto-pay, fast-track,
+referred, denied) is visible without scrolling.
 
 ## What's inside
 

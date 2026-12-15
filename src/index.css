@@ -89,7 +89,8 @@ h1, h2, h3, .kpi-value, .serif {
   font-weight: 600;
   color: var(--ink);
 }
-button, input, select, textarea { font: inherit; color: inherit; }
+/* color is left to preflight (layered) so shadcn text-* utilities can win */
+button, input, select, textarea { font: inherit; }
 button { cursor: pointer; }
 a { color: var(--link); }
 

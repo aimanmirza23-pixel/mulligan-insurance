@@ -18,6 +18,8 @@ Demo flow: **Incident → Claim → Decision → Dashboard**
 npm install
 npm run dev        # http://localhost:5173
 npm test           # domain engine unit tests (Vitest)
+npx playwright install chromium   # once, before the first browser test run
+npm run test:e2e   # browser tests (Playwright); known bugs are in e2e/known-bugs.e2e.ts
 npm run build      # production build → dist/ (relative paths, works on GitHub Pages)
 ```
 
